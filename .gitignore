@@ -1,0 +1,8 @@
+# ambiente e file generati
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+build_tools/app.ico
