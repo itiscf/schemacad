@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from . import i18n
 from .i18n import tr
-from .settings import APP_NAME, APP_VERSION
+from .settings import APP_AUTHOR, APP_NAME, APP_VERSION
 
 
 def _buttons(dlg):
@@ -323,4 +323,4 @@ class LevelDialog(QDialog):
 
 
 def about_text():
-    return tr("about_html", app=APP_NAME, ver=APP_VERSION)
+    return tr("about_html", app=APP_NAME, ver=APP_VERSION, author=APP_AUTHOR)

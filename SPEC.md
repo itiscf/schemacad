@@ -43,6 +43,12 @@ richieda di ristrutturare l'editor.
 - Area di disegno con zoom (rotella del mouse) e spostamento della vista.
 - Barra di stato con le coordinate del cursore, lo stato dello snap e il passo della griglia.
 - Schede in basso per passare da un foglio all'altro dello stesso progetto.
+- **Suggerimenti** (tooltip) passando il mouse su pulsanti, categorie e voci dei menu dei simboli:
+  nome in grassetto, tasto rapido tra parentesi e una frase che spiega a cosa serve. Per i simboli
+  dei livelli elementare e media la frase spiega come funziona l'oggetto; i testi seguono la
+  lingua e il livello (es. "Prova" nell'elementare).
+- La finestra **Informazioni** (menu Aiuto) mostra nome, versione e autore del programma
+  (Claudio Ferrero) e indica che il programma è stato generato con Claude Opus.
 
 ### 3.2 Simboli
 

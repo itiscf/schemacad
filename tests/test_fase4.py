@@ -401,6 +401,32 @@ def test_cicalino_suona():
     close(w)
 
 
+def test_autore_e_suggerimenti():
+    """Informazioni con il nome dell'autore; ogni azione, categoria e simbolo ha un suggerimento."""
+    from schemacad.dialogs import about_text
+    from schemacad.mainwindow import MainWindow
+    assert "Claudio Ferrero" in about_text()
+    assert "Claude Opus" in about_text()
+    for lv in levels.AVAILABLE:
+        levels.set_level(lv)
+        w = MainWindow()
+        for k, a in w.actions_.items():
+            assert "<br>" in a.toolTip() and "tip_" not in a.toolTip(), (lv, k)
+        for act in w.cat_toolbar.actions():
+            btn = w.cat_toolbar.widgetForAction(act)
+            assert "<br>" in btn.toolTip()
+            for x in btn.menu().actions():
+                if x.text():
+                    assert "<br>" in x.toolTip() and "?" not in x.toolTip(), (lv, x.text())
+        close(w)
+    levels.set_level(levels.MEDIA)
+    w = MainWindow()
+    btn = w.cat_toolbar.widgetForAction(w.cat_toolbar.actions()[2])
+    led = next(x for x in btn.menu().actions() if x.text() == "LED")
+    assert "40 mA" in led.toolTip()
+    close(w)
+
+
 if __name__ == "__main__":
     i18n.set_language("it")
     saved_level, saved_sound = settings().level, settings().sound

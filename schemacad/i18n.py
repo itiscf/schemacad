@@ -247,11 +247,15 @@ S = {
         "Contacts and coils with the same name (e.g. KM1) are the same device.</p>"),
     "about_html": (
         "<h3>{app}</h3><p>Versione {ver}</p>"
-        "<p>Disegno di schemi elettrici di comando, potenza e automazione con simboli "
-        "IEC 60617 (CEI EN 60617) e simulazione logica del funzionamento.</p>",
+        "<p>Autore: <b>{author}</b></p>"
+        "<p>Programma generato con Claude Opus (Anthropic).</p>"
+        "<p>Disegno di schemi elettrici e simulazione del loro funzionamento, su tre livelli: "
+        "Scuola elementare, Scuola media e Scuola superiore (simboli IEC 60617).</p>",
         "<h3>{app}</h3><p>Version {ver}</p>"
-        "<p>Drawing of control, power and automation circuit diagrams with IEC 60617 "
-        "symbols and logic simulation of their operation.</p>"),
+        "<p>Author: <b>{author}</b></p>"
+        "<p>Program generated with Claude Opus (Anthropic).</p>"
+        "<p>Drawing of electrical circuit diagrams and simulation of their operation, on "
+        "three levels: primary, middle and high school (IEC 60617 symbols).</p>"),
     # livelli di utilizzo
     "menu_level": ("Li&vello", "Le&vel"),
     "level_elementare": ("Scuola elementare", "Primary school"),
@@ -371,6 +375,10 @@ S = {
         "battery and the circuit is closed.</p>"),
 }
 
+# suggerimenti (tooltip) di pulsanti, categorie e simboli
+from .tips import TIPS  # noqa: E402
+
+S.update(TIPS)
 
 _VARIANT = ""
 

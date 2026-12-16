@@ -27,6 +27,20 @@ from .settings import APP_NAME, FILE_EXT, settings
 from .symbols import LIB, entry_name
 
 MAX_HISTORY = 200
+
+
+def tr_tip(key):
+    """Testo del suggerimento, o stringa vuota se non c'è."""
+    t = tr(key)
+    return "" if t == key else t
+
+
+def tip_html(title, body="", shortcut=None):
+    """Suggerimento: titolo in grassetto, tasto tra parentesi, spiegazione sotto."""
+    head = "<b>%s</b>" % title.replace("&", "").rstrip("…")
+    if shortcut:
+        head += " (%s)" % shortcut
+    return "<p>%s%s</p>" % (head, "<br>" + body if body else "")
 LABEL_MAX = 24        # lunghezza massima dell'etichetta (elementare)
 
 
@@ -102,10 +116,11 @@ class MainWindow(QMainWindow):
     # ================================================================== interfaccia
     def act(self, key, slot, shortcut=None, icon=None, checkable=False, checked=False):
         a = QAction(tr(key), self)
+        sc = None
         if shortcut:
             a.setShortcut(QKeySequence(shortcut))
-            a.setToolTip("%s (%s)" % (tr(key), QKeySequence(shortcut).toString(
-                QKeySequence.NativeText)))
+            sc = QKeySequence(shortcut).toString(QKeySequence.NativeText)
+        a.setToolTip(tip_html(tr(key), tr_tip("tip_" + key), sc))
         if icon:
             a.setIcon(tool_icon(icon))
         if checkable:
@@ -301,7 +316,7 @@ class MainWindow(QMainWindow):
         for cat, icon_entry, entries in cats:
             btn = QToolButton()
             btn.setText(tr(cat + "_short"))
-            btn.setToolTip(tr(cat))
+            btn.setToolTip(tip_html(tr(cat), tr("tip_category")))
             btn.setIcon(symbol_icon(*icon_entry))
             btn.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             btn.setPopupMode(QToolButton.InstantPopup)
@@ -322,6 +337,7 @@ class MainWindow(QMainWindow):
     def _fill_symbol_menu(self, menu, entries):
         lang = i18n.language()
         menu.setStyleSheet("QMenu { icon-size: %dpx; }" % (48 if levels.is_kids() else 30))
+        menu.setToolTipsVisible(True)
         for e in entries:
             if e is None:
                 menu.addSeparator()
@@ -329,9 +345,14 @@ class MainWindow(QMainWindow):
             sid, preset = e[0], e[1]
             if sid == "@junction":
                 ac = menu.addAction(tool_icon("junction"), entry_name(e, lang))
+                ac.setToolTip(tip_html(entry_name(e, lang), tr("tip_mode_junction")))
                 ac.triggered.connect(lambda _=False: self.view.set_mode("place", "@junction"))
                 continue
             ac = menu.addAction(symbol_icon(sid, preset), entry_name(e, lang))
+            sym = LIB[sid]
+            named = sym.prefix and sym.role != "none" and sym.show_name
+            ac.setToolTip(tip_html(entry_name(e, lang), tr_tip("tip_sym_" + sid) or (
+                tr("tip_symbol", prefix=sym.prefix) if named else tr("tip_place"))))
             ac.triggered.connect(lambda _=False, s=sid, p=dict(preset): self.start_place(s, p))
 
     def start_place(self, sid, preset):
@@ -387,6 +408,8 @@ class MainWindow(QMainWindow):
     def update_status(self):
         st = settings()
         self.lbl_level.setText("  %s: %s  " % (tr("st_level"), levels.name()))
+        self.lbl_level.setToolTip(tr("tip_level"))
+        self.add_sheet_btn.setToolTip(tip_html(tr("act_sheet_add"), tr("tip_sheet_add")))
         g = ("%g" % st.grid).replace(".", "," if i18n.language() == "it" else ".")
         self.lbl_grid.setText("  %s: %s mm   %s: %s   " % (
             tr("st_grid"), g, tr("st_snap"), tr("on") if st.snap else tr("off")))
