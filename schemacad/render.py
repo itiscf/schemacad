@@ -69,6 +69,9 @@ def draw_text(p: QPainter, x, y, s, size=2.5, h="l", v="m", bold=False, color=IN
     """Disegna testo con allineamento orizzontale h (l/c/r) e verticale v (t/m/b)."""
     if not s:
         return
+    if hasattr(p, "record_text"):      # esportazione (export.Recorder): testo vero, non contorni
+        p.record_text(x, y, s, size, h, v, bold)
+        return
     lines = str(s).split("\n")
     lh = size * 1.6
     total = lh * (len(lines) - 1)

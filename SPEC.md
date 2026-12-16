@@ -165,6 +165,22 @@ Categorie della prima versione:
 - Formato di progetto proprio (estensione `.scs`), associato al programma dall'installer.
 - Stampa diretta ed esportazione in **PDF** in scala, con cornice e cartiglio.
 - Nuovo, Apri, Salva, Salva con nome, file recenti.
+- **Esportazione in formati aperti** (solo livello Scuola superiore), dal menu
+  *File → Esporta in altri formati*; un file per foglio (`nome.ext`, oppure `nome_1.ext`,
+  `nome_2.ext`… con più fogli):
+  - **DXF** (AutoCAD R12, il più compatibile): si apre con AutoCAD, LibreCAD, DraftSight e si
+    importa in KiCad come grafica. Unità mm, origine nell'angolo in basso a sinistra del foglio,
+    livelli CORNICE, SIMBOLI, FILI, NODI, TESTI, FORME; i testi restano testi modificabili;
+  - **SVG** (formato aperto per disegni vettoriali) in scala 1:1, con lo stesso aspetto della
+    stampa: si apre con Inkscape, i browser e LibreOffice;
+  - **Schema KiCad** (`.kicad_sch`, KiCad 8 o successivo): ogni componente diventa un simbolo
+    con i suoi morsetti, i fili restano collegati (la netlist di KiCad è quella dello schema), le
+    linee di alimentazione danno il nome alla rete (L1, N, +…), i rimandi ad altro foglio
+    diventano etichette globali, i dati del cartiglio vanno nel cartiglio di KiCad. Bobina e
+    contatti con lo stesso nome (es. KM1) restano lo stesso dispositivo: KiCad li segnala come
+    errore di annotazione, ma li collega correttamente.
+- **CADe_SIMU**: non è possibile salvare file compatibili, perché il formato `.cad` di CADe_SIMU
+  è chiuso e non documentato, e CADe_SIMU non importa altri formati.
 
 ### 3.9 Lingua
 
@@ -188,7 +204,7 @@ Python + Qt (PySide6), impacchettato con PyInstaller. L'installer si crea con In
 
 - Simulazione (fase 2).
 - Import dei file CADe_SIMU (`.cad`): il formato non è documentato; servirà fornire file di esempio.
-- Esportazione PNG/SVG.
+- Esportazione PNG (l'SVG c'è dalla v1.5.0).
 - Simboli per impianti civili.
 - Documenti generati automaticamente: distinta materiali, numerazione dei fili, controllo errori.
 

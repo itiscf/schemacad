@@ -17,6 +17,8 @@ if ($LASTEXITCODE -ne 0) { throw "Test falliti" }
 if ($LASTEXITCODE -ne 0) { throw "Test falliti" }
 & $py tests\test_fase4.py
 if ($LASTEXITCODE -ne 0) { throw "Test falliti" }
+& $py tests\test_export.py
+if ($LASTEXITCODE -ne 0) { throw "Test falliti" }
 
 & $py build_tools\make_icon.py
 

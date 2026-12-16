@@ -151,6 +151,9 @@ class MainWindow(QMainWindow):
         A("act_project", self.project_props, None, "props")
         A("act_print", self.file_print, "Ctrl+P", "print")
         A("act_pdf", self.file_pdf, None, "pdf")
+        A("act_export_dxf", lambda: self.file_export("dxf"))
+        A("act_export_svg", lambda: self.file_export("svg"))
+        A("act_export_kicad", lambda: self.file_export("kicad"))
         A("act_exit", self.close, "Alt+F4")
         A("act_undo", self.undo, "Ctrl+Z", "undo")
         A("act_redo", self.redo, "Ctrl+Y", "redo")
@@ -210,6 +213,11 @@ class MainWindow(QMainWindow):
             m.addSeparator()
         m.addAction(a["act_print"])
         m.addAction(a["act_pdf"])
+        if levels.level() == levels.SUPERIORE:   # formati aperti, solo per il superiore
+            em = m.addMenu(tr("menu_export"))
+            em.setToolTipsVisible(True)
+            for k in ("act_export_dxf", "act_export_svg", "act_export_kicad"):
+                em.addAction(a[k])
         m.addSeparator()
         m.addAction(a["act_exit"])
 
@@ -727,6 +735,30 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(tr("msg_pdf_ok", path=path), 5000)
         else:
             QMessageBox.warning(self, APP_NAME, tr("msg_pdf_error", path=path))
+
+    EXPORTS = {"dxf": (".dxf", "DXF (*.dxf)", "export_dxf"),
+               "svg": (".svg", "SVG (*.svg)", "export_svg"),
+               "kicad": (".kicad_sch", "KiCad (*.kicad_sch)", "export_kicad")}
+
+    def file_export(self, fmt):
+        """Esporta tutti i fogli in DXF, SVG o schema KiCad (un file per foglio)."""
+        from . import export
+        ext, flt, fn = self.EXPORTS[fmt]
+        base = os.path.splitext(self.project.path)[0] if self.project.path else \
+            os.path.join(self._dir(), tr("untitled"))
+        path, _ = QFileDialog.getSaveFileName(self, tr("act_export_" + fmt), base + ext, flt)
+        if not path:
+            return []
+        if not path.lower().endswith(ext):
+            path += ext
+        try:
+            files = getattr(export, fn)(self.project.sheets, path)
+        except Exception as e:      # disco pieno, cartella protetta…
+            QMessageBox.warning(self, APP_NAME, tr("msg_export_error", path=path, err=str(e)))
+            return []
+        self.statusBar().showMessage(tr("msg_export_ok", n=len(files),
+                                        path=os.path.dirname(files[0])), 8000)
+        return files
 
     def file_print(self):
         pr = QPrinter(QPrinter.HighResolution)

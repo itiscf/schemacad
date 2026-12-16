@@ -2,7 +2,7 @@
 ; Compilare con Inno Setup 6 (iscc build_tools\installer.iss) dopo aver eseguito build.ps1
 
 #define AppName "SchemaCAD e Simulazione"
-#define AppVersion "1.4.0"
+#define AppVersion "1.5.0"
 #define AppExe "SchemaCAD.exe"
 
 [Setup]

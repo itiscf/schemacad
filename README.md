@@ -16,6 +16,7 @@ secondo `SPEC.md`. All'avvio il programma chiede il livello.
 .venv\Scripts\python tests\test_fase2.py
 .venv\Scripts\python tests\test_fase3.py
 .venv\Scripts\python tests\test_fase4.py
+.venv\Scripts\python tests\test_export.py
 ```
 
 ## Creazione degli eseguibili
@@ -25,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Risultati in `dist\`:
 - `SchemaCAD_portable.exe` — versione portable, un solo file, nessuna installazione;
 - `SchemaCAD\` — cartella del programma usata dall'installer;
-- `SchemaCAD_Setup_1.4.0.exe` — installer, creato solo se è installato Inno Setup 6.
+- `SchemaCAD_Setup_1.5.0.exe` — installer, creato solo se è installato Inno Setup 6.
 
 ## Struttura
 | File | Contenuto |
@@ -34,6 +35,8 @@ Risultati in `dist\`:
 | `schemacad/symbols_kids.py` | simboli cartoon del livello Scuola elementare |
 | `schemacad/symbols_media.py` | simboli del livello Scuola media |
 | `schemacad/dcsim.py` | simulazione con volt e ohm del livello Scuola media |
+| `schemacad/export.py` | esportazione in DXF, SVG e schema KiCad |
+| `schemacad/tips.py` | testi dei suggerimenti (tooltip) |
 | `schemacad/sounds.py` | suoni del livello elementare (esplosione, cicalino), generati dal programma |
 | `schemacad/levels.py` | livelli di utilizzo (elementare, media, superiore) |
 | `schemacad/items.py` | componenti, fili, nodi, testi, forme |

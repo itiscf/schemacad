@@ -18,6 +18,18 @@ TIPS = {
                       "Print the project sheets at 1:1 scale."),
     "tip_act_pdf": ("Salva i fogli in un file PDF da consegnare o stampare.",
                     "Save the sheets as a PDF file to hand in or print."),
+    "tip_act_export_dxf": ("Salva i fogli in formato DXF, che si apre con AutoCAD, LibreCAD, "
+                           "DraftSight e si importa in KiCad. Un file per foglio.",
+                           "Save the sheets as DXF, which opens in AutoCAD, LibreCAD, DraftSight "
+                           "and imports into KiCad. One file per sheet."),
+    "tip_act_export_svg": ("Salva i fogli come disegno vettoriale SVG (formato aperto): si apre "
+                           "con Inkscape, i browser, LibreOffice e si importa in KiCad.",
+                           "Save the sheets as an SVG vector drawing (open format): opens in "
+                           "Inkscape, browsers, LibreOffice and imports into KiCad."),
+    "tip_act_export_kicad": ("Salva uno schema KiCad (.kicad_sch) con simboli, morsetti e fili "
+                             "collegati, da aprire e modificare in KiCad 8 o successivo.",
+                             "Save a KiCad schematic (.kicad_sch) with symbols, pins and connected "
+                             "wires, to open and edit in KiCad 8 or later."),
     "tip_act_exit": ("Chiude il programma (chiede se salvare le modifiche).",
                      "Close the program (asks to save changes)."),
     # ---------------------------------------------------------------- modifica

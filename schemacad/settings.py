@@ -2,7 +2,7 @@
 from PySide6.QtCore import QSettings
 
 APP_NAME = "SchemaCAD e Simulazione"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 APP_AUTHOR = "Claudio Ferrero"
 FILE_EXT = ".scs"
 
