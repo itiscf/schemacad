@@ -22,17 +22,11 @@ if ($LASTEXITCODE -ne 0) { throw "Test falliti" }
 
 & $py build_tools\make_icon.py
 
-$common = @("--noconfirm", "--clean", "--windowed", "--icon", "build_tools\app.ico",
-            "--exclude-module", "numpy", "--exclude-module", "tkinter",
-            "--workpath", "build", "--distpath", "dist")
-
-# cartella per l'installer
-& $py -m PyInstaller @common --name SchemaCAD run.py
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller (cartella) non riuscito" }
-
-# versione portable: un unico .exe
-& $py -m PyInstaller @common --onefile --name SchemaCAD_portable run.py
-if ($LASTEXITCODE -ne 0) { throw "PyInstaller (portable) non riuscito" }
+# cartella per l'installer e versione portable (un solo .exe), con le licenze e senza le parti
+# di Qt non usate: vedi build_tools\schemacad_build.spec
+& $py -m PyInstaller --noconfirm --clean --workpath build --distpath dist build_tools\schemacad_build.spec
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller non riuscito" }
+if (Get-ChildItem dist\SchemaCAD -Recurse -Filter "*VirtualKeyboard*") { throw "Qt Virtual Keyboard (GPL) incluso per errore" }
 
 # installer (se Inno Setup 6 è installato)
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",

@@ -5,4 +5,5 @@ __pycache__/
 build/
 dist/
 *.spec
+!build_tools/schemacad_build.spec
 build_tools/app.ico

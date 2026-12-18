@@ -9,7 +9,9 @@
 AppId={{6B0E8C2A-4F1D-4C55-9A57-5C3D2E7A9B11}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=SchemaCAD
+AppPublisher=Claudio Ferrero
+AppCopyright=Copyright (c) 2026 Claudio Ferrero - MIT License
+LicenseFile=..\LICENSE
 DefaultDirName={autopf}\SchemaCAD
 DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
@@ -34,6 +36,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\SchemaCAD\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; licenze ben visibili nella cartella del programma
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"

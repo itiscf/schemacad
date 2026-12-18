@@ -1,0 +1,69 @@
+SchemaCAD e Simulazione - componenti di terze parti / third-party components
+===========================================================================
+
+Il codice di SchemaCAD e Simulazione è distribuito con licenza MIT (file LICENSE).
+Le versioni eseguibili (portable e installer) contengono anche i componenti
+elencati qui sotto, ognuno con la propria licenza. I testi completi delle
+licenze sono nella cartella "licenses".
+
+The SchemaCAD e Simulazione source code is released under the MIT license
+(file LICENSE). The executables (portable and installer) also contain the
+components listed below, each under its own license. The full license texts
+are in the "licenses" folder.
+
+
+1. Qt 6 (The Qt Company Ltd. and other contributors)
+   https://www.qt.io - https://download.qt.io/official_releases/qt/
+   Licenza / License: GNU LGPL version 3 (licenses/lgpl-3.0.txt, which
+   refers to licenses/gpl-3.0.txt)
+   Moduli inclusi / Included modules: Qt Core, Qt Gui, Qt Widgets, Qt Svg,
+   Qt Print Support, Qt Multimedia, Qt Network (used by Qt Multimedia),
+   Qt PDF (image-format plugin) and the related plugins.
+
+2. Qt for Python - PySide6 and Shiboken6 (The Qt Company Ltd.)
+   https://www.qt.io/qt-for-python - https://code.qt.io/cgit/pyside/pyside-setup.git
+   Licenza / License: GNU LGPL version 3 (licenses/lgpl-3.0.txt)
+
+3. FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale),
+   distributed with Qt Multimedia
+   https://ffmpeg.org - https://ffmpeg.org/download.html
+   Licenza / License: GNU LGPL version 2.1 or later (licenses/lgpl-2.1.txt)
+
+4. Python 3.11 (Python Software Foundation) and the libraries of its Windows
+   build used by the program: OpenSSL 1.1 (libcrypto, used by hashlib),
+   libffi (used by ctypes), bzip2, xz/liblzma, zlib.
+   https://www.python.org
+   Licenza / License: PSF License Agreement; the licenses of OpenSSL, libffi
+   and the other libraries are in the same file, under "Additional Conditions
+   for this Windows binary build" (licenses/python-psf.txt).
+   This product includes software developed by the OpenSSL Project for use in
+   the OpenSSL Toolkit (http://www.openssl.org/). This product includes
+   cryptographic software written by Eric Young (eay@cryptsoft.com).
+
+5. Microsoft Visual C++ Runtime (vcruntime140, msvcp140)
+   Ridistribuibile secondo le condizioni Microsoft / Redistributable under
+   the Microsoft Visual C++ Redistributable license terms.
+
+Le librerie Qt, PySide6 e FFmpeg sono collegate dinamicamente: nella versione
+con installer sono file separati (cartella di installazione, sottocartella
+_internal) e possono essere sostituite con altre versioni compatibili. Il
+codice sorgente di SchemaCAD è pubblico (https://github.com/itiscf/schemacad),
+quindi il programma si può ricostruire con versioni diverse delle librerie.
+Il codice sorgente di Qt, PySide6 e FFmpeg è disponibile agli indirizzi sopra.
+
+Qt, PySide6 and FFmpeg are dynamically linked: in the installed version they
+are separate files (installation folder, _internal subfolder) and can be
+replaced with other compatible versions. The SchemaCAD source code is public
+(https://github.com/itiscf/schemacad), so the program can be rebuilt with
+different library versions. Source code for Qt, PySide6 and FFmpeg is
+available at the addresses above.
+
+
+Strumenti usati solo per creare gli eseguibili (non vincolano la licenza del
+programma) / Build-only tools (they do not affect the program license):
+
+- PyInstaller - GPL 2.0 or later with the PyInstaller bootloader exception,
+  which allows distributing the bundled program under any license.
+  https://pyinstaller.org
+- Inno Setup - Inno Setup License (free, installers may be distributed).
+  https://jrsoftware.org/isinfo.php

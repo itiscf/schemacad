@@ -269,12 +269,20 @@ S = {
         "<p>Autore: <b>{author}</b></p>"
         "<p>Programma generato con Claude Opus (Anthropic).</p>"
         "<p>Disegno di schemi elettrici e simulazione del loro funzionamento, su tre livelli: "
-        "Scuola elementare, Scuola media e Scuola superiore (simboli IEC 60617).</p>",
+        "Scuola elementare, Scuola media e Scuola superiore (simboli IEC 60617).</p>"
+        "<p>Software libero con licenza <b>MIT</b> - Copyright © 2026 {author}.<br>"
+        "Usa Qt e PySide6 (licenza LGPL v3), FFmpeg (LGPL) e Python (licenza PSF): "
+        "vedi il file THIRD_PARTY_NOTICES.txt.<br>"
+        "Codice sorgente: https://github.com/itiscf/schemacad</p>",
         "<h3>{app}</h3><p>Version {ver}</p>"
         "<p>Author: <b>{author}</b></p>"
         "<p>Program generated with Claude Opus (Anthropic).</p>"
         "<p>Drawing of electrical circuit diagrams and simulation of their operation, on "
-        "three levels: primary, middle and high school (IEC 60617 symbols).</p>"),
+        "three levels: primary, middle and high school (IEC 60617 symbols).</p>"
+        "<p>Free software under the <b>MIT</b> license - Copyright © 2026 {author}.<br>"
+        "Uses Qt and PySide6 (LGPL v3 license), FFmpeg (LGPL) and Python (PSF license): "
+        "see the THIRD_PARTY_NOTICES.txt file.<br>"
+        "Source code: https://github.com/itiscf/schemacad</p>"),
     # livelli di utilizzo
     "menu_level": ("Li&vello", "Le&vel"),
     "level_elementare": ("Scuola elementare", "Primary school"),

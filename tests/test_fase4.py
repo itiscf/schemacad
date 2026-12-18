@@ -645,6 +645,11 @@ def test_autore_e_suggerimenti():
     from schemacad.mainwindow import MainWindow
     assert "Claudio Ferrero" in about_text()
     assert "Claude Opus" in about_text()
+    assert "MIT" in about_text() and "THIRD_PARTY_NOTICES" in about_text()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert "MIT License" in open(os.path.join(root, "LICENSE"), encoding="utf-8").read()
+    for f in ("lgpl-3.0.txt", "gpl-3.0.txt", "lgpl-2.1.txt", "python-psf.txt"):
+        assert os.path.getsize(os.path.join(root, "licenses", f)) > 1000, f
     for lv in levels.AVAILABLE:
         levels.set_level(lv)
         w = MainWindow()

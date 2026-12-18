@@ -46,3 +46,13 @@ Risultati in `dist\`:
 | `schemacad/printing.py` | stampa ed esportazione PDF 1:1 |
 | `schemacad/simulator.py` | simulazione logica e controlli prima dell'avvio |
 | `schemacad/i18n.py` | testi italiano/inglese |
+
+## Licenza
+
+SchemaCAD e Simulazione è software libero con licenza **MIT** (file [LICENSE](LICENSE)),
+Copyright (c) 2026 Claudio Ferrero.
+
+Gli eseguibili contengono anche Qt 6 e PySide6 (LGPL v3), FFmpeg (LGPL v2.1 o successiva) e
+Python (licenza PSF): elenco e testi delle licenze in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)
+e nella cartella [licenses](licenses). La build esclude Qt Virtual Keyboard (solo GPL v3), che il
+programma non usa.
