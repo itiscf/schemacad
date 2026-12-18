@@ -8,7 +8,8 @@ from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (QApplication, QFileDialog, QInputDialog, QLabel, QLineEdit, QMainWindow,
-                               QMenu, QMessageBox, QTabBar, QToolBar, QToolButton, QVBoxLayout,
+                               QMenu, QMessageBox, QPushButton, QTabBar, QToolBar, QToolButton,
+                               QVBoxLayout,
                                QWidget, QHBoxLayout)
 
 from . import i18n, levels, sounds
@@ -65,6 +66,17 @@ class MainWindow(QMainWindow):
         self.short_cloud = None
 
         self.view = EditorView(self)
+        # pulsante "Collega" ben visibile sopra il disegno quando ci sono fili scollegati
+        self.btn_connect = QPushButton(self.view)
+        self.btn_connect.setObjectName("btn_connect")
+        self.btn_connect.setCursor(Qt.PointingHandCursor)
+        self.btn_connect.setStyleSheet(
+            "QPushButton { background: #d32f2f; color: white; font-weight: bold; font-size: 10pt;"
+            " border: 2px solid #b71c1c; border-radius: 8px; padding: 6px 14px; }"
+            "QPushButton:hover { background: #e53935; }")
+        self.btn_connect.clicked.connect(self.connect_free_wires)
+        self.btn_connect.move(14, 14)
+        self.btn_connect.hide()
         self.tabs = QTabBar()
         self.tabs.setShape(QTabBar.RoundedSouth)
         self.tabs.setMovable(True)
@@ -188,7 +200,7 @@ class MainWindow(QMainWindow):
         A("sim_stop", self.stop_sim, "Shift+F5", "sim_stop")
         A("act_help_keys", lambda: HelpDialog(self).exec(), "F1")
         A("act_about", self.about)
-        A("act_sound", self.toggle_sound, None, None, True, st.sound)
+        A("act_sound", self.toggle_sound, None, "sound", True, st.sound)
 
         modes = QActionGroup(self)
         for k in ("mode_select", "mode_wire", "mode_junction", "mode_text", "mode_line",
@@ -310,6 +322,9 @@ class MainWindow(QMainWindow):
                        "act_mirror", "act_delete", "act_properties", None, "act_zoom_in",
                        "act_zoom_out", "act_zoom_fit", None, "act_grid", "act_snap", None,
                        "sim_start", "sim_pause", "sim_stop")
+        if levels.has_cloud():
+            # suoni ben visibili: un clic li spegne o li riaccende (SPEC §5)
+            tb_keys = tb_keys + (None, "act_sound")
         for k in tb_keys:
             tb.addSeparator() if k is None else tb.addAction(a[k])
         self.addToolBar(Qt.TopToolBarArea, tb)
@@ -463,6 +478,40 @@ class MainWindow(QMainWindow):
         self.tabs.blockSignals(True)
         self.tabs.setCurrentIndex(idx)
         self.tabs.blockSignals(False)
+        self.update_free_wires()
+
+    # ================================================================== fili scollegati
+    def update_free_wires(self):
+        """Mostra il pulsante Collega se nel foglio ci sono estremi di filo liberi."""
+        from .editor import free_ends
+        sc = self.view.scene()
+        n = len(free_ends(sc)) if sc is not None and self.sim is None else 0
+        if n:
+            self.btn_connect.setText(tr("btn_connect", n=n))
+            self.btn_connect.setToolTip(tip_html(tr("btn_connect_title"), tr("tip_btn_connect")))
+            self.btn_connect.adjustSize()
+            self.btn_connect.show()
+            self.btn_connect.raise_()
+        else:
+            self.btn_connect.hide()
+
+    def connect_free_wires(self, sheets=None):
+        """Collega gli estremi liberi all'oggetto più vicino; ritorna quanti ne restano."""
+        from .editor import connect_all
+        sheets = sheets or [self.view.scene()]
+        done = left = 0
+        for sc in sheets:
+            d, l = connect_all(sc)
+            done, left = done + d, left + l
+        if done:
+            self.commit()
+        self.view.viewport().update()
+        if left:
+            self.statusBar().showMessage(tr("msg_connect_left", n=done, left=left), 8000)
+        else:
+            self.statusBar().showMessage(tr("msg_connect_ok", n=done), 5000)
+        self.update_free_wires()
+        return left
 
     def on_tab_changed(self, idx):
         if 0 <= idx < len(self.project.sheets):
@@ -558,6 +607,7 @@ class MainWindow(QMainWindow):
             s.invalidate_conn()
         if self.view.scene():
             self.view.scene().update()
+        self.update_free_wires()
 
     def restore(self, state):
         cur_idx = self.project.sheets.index(self.current_sheet()) if self.current_sheet() in \
@@ -935,6 +985,7 @@ class MainWindow(QMainWindow):
 
     def update_sim_ui(self):
         on = self.sim is not None
+        self.update_free_wires()
         for k, a in self.actions_.items():
             if k not in self.EDIT_OK_IN_SIM:
                 a.setEnabled(not on)
@@ -980,8 +1031,14 @@ class MainWindow(QMainWindow):
         self.view.set_mode("select")
         probs = check_project(self.project, tr)
         if probs:
-            dlg = CheckDialog(probs, self.goto_item, self)
+            dlg = CheckDialog(probs, self.goto_item, self,
+                              on_connect=lambda: self.connect_free_wires(self.project.sheets))
             ok = dlg.exec()
+            if ok and dlg.connected:
+                # fili collegati: se non resta nessun problema si parte, altrimenti si mostra
+                probs = check_project(self.project, tr)
+                if probs:
+                    ok = CheckDialog(probs, self.goto_item, self).exec()
             for s in self.project.sheets:
                 s.clearSelection()
             if not ok:

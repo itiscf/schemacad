@@ -239,9 +239,10 @@ class HelpDialog(QDialog):
 class CheckDialog(QDialog):
     """Problemi trovati prima della simulazione: clic per andare al punto."""
 
-    def __init__(self, problems, goto, parent=None):
+    def __init__(self, problems, goto, parent=None, on_connect=None):
         super().__init__(parent)
         from PySide6.QtWidgets import QListWidget
+        self.connected = False
         self.setWindowTitle(tr("chk_title"))
         self.setMinimumSize(520, 300)
         lay = QVBoxLayout(self)
@@ -253,11 +254,23 @@ class CheckDialog(QDialog):
                                       else None)
         lay.addWidget(lst, 1)
         bb = QDialogButtonBox()
+        free = sum(1 for _, _, it in problems if getattr(it, "kind", "") == "wire")
+        if free and on_connect is not None:
+            # "Collega": risolve da solo i fili scollegati, poi avvia la prova
+            self.btn_connect = bb.addButton(tr("btn_connect_dlg"), QDialogButtonBox.ActionRole)
+            self.btn_connect.setStyleSheet("font-weight: bold;")
+
+            def do_connect():
+                on_connect()
+                self.connected = True
+                self.accept()
+            self.btn_connect.clicked.connect(do_connect)
         run = bb.addButton(tr("chk_run"), QDialogButtonBox.AcceptRole)
         bb.addButton(tr("cancel"), QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
-        run.setDefault(True)
+        # se si possono collegare i fili è la scelta proposta, altrimenti "Avvia comunque"
+        (self.btn_connect if free and on_connect is not None else run).setDefault(True)
         lay.addWidget(bb)
 
 
@@ -271,8 +284,7 @@ class LevelDialog(QDialog):
         from PySide6.QtCore import QSize
         from PySide6.QtWidgets import QButtonGroup, QToolButton
         from .icons import app_icon, symbol_icon
-        # all'avvio la lingua può non essere quella dell'utente: testi in italiano e in inglese
-        self.setWindowTitle("%s - %s / %s" % ((APP_NAME,) + i18n.both("dlg_level_title")))
+
         self.setWindowIcon(app_icon())
         self.chosen = None
         self.language = language or i18n.language()
@@ -282,7 +294,8 @@ class LevelDialog(QDialog):
         # lingua del programma: si sceglie qui, poi tutto il resto è in quella lingua
         lang_row = QHBoxLayout()
         lang_row.addStretch(1)
-        lang_row.addWidget(QLabel("Lingua / Language:"))
+        self.lang_label = QLabel()
+        lang_row.addWidget(self.lang_label)
         self.lang_buttons = {}
         group = QButtonGroup(self)
         for code, text in (("it", "Italiano"), ("en", "English")):
@@ -302,10 +315,9 @@ class LevelDialog(QDialog):
             self.lang_buttons[code] = lb
         lang_row.addStretch(1)
         lay.addLayout(lang_row)
-        title = QLabel("<h2>%s</h2><h3 style='color:#546e7a; font-weight:normal'>%s</h3>"
-                       % i18n.both("dlg_level_text"))
-        title.setAlignment(Qt.AlignCenter)
-        lay.addWidget(title)
+        self.title = QLabel()
+        self.title.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.title)
         row = QHBoxLayout()
         row.setSpacing(18)
         self.buttons = {}
@@ -315,10 +327,7 @@ class LevelDialog(QDialog):
             sid, preset = self.ICONS.get(lv, ("coil", {}))
             b.setIcon(symbol_icon(sid, preset, 96))
             b.setIconSize(QSize(96, 96))
-            name_it, name_en = i18n.both("level_" + lv)
-            desc_it, desc_en = i18n.both("level_%s_desc" % lv)
-            b.setText("%s\n%s\n\n%s\n\n%s" % (name_it, name_en, desc_it, desc_en))
-            b.setMinimumSize(290, 320)
+            b.setMinimumSize(280, 250)
             b.setCheckable(True)
             b.setStyleSheet(
                 "QToolButton { font-size: 11pt; border: 2px solid #b0bec5; border-radius: 12px;"
@@ -334,11 +343,25 @@ class LevelDialog(QDialog):
         cur.setChecked(True)
         cur.setFocus()
         self._default = current if current in self.buttons else available[0]
+        self.retranslate()
+
+    def _tr(self, key):
+        """Testo nella lingua scelta in questa finestra."""
+        return i18n.both(key)[1 if self.language == "en" else 0]
+
+    def retranslate(self):
+        """Una sola lingua: quella del selettore (cambia subito al clic)."""
+        self.setWindowTitle("%s - %s" % (APP_NAME, self._tr("dlg_level_title")))
+        self.lang_label.setText(self._tr("dlg_level_language"))
+        self.title.setText("<h2>%s</h2>" % self._tr("dlg_level_text"))
+        for lv, b in self.buttons.items():
+            b.setText("%s\n\n%s" % (self._tr("level_" + lv), self._tr("level_%s_desc" % lv)))
 
     def set_language(self, code):
         self.language = "en" if code == "en" else "it"
         for c, b in self.lang_buttons.items():
             b.setChecked(c == self.language)
+        self.retranslate()
 
     def choose(self, lv):
         self.chosen = lv

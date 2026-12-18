@@ -97,8 +97,15 @@ TIPS = {
                       "Freeze simulation time (timers and animations)."),
     "tip_sim_stop": ("Ferma la simulazione e torna al disegno.",
                      "Stop the simulation and go back to drawing."),
-    "tip_act_sound": ("Attiva o disattiva i suoni (esplosione, cicalino).",
-                      "Turn sounds on or off (explosion, buzzer)."),
+    "tip_btn_connect": ("Gli estremi di filo con il marker rosso non sono collegati a niente. "
+                        "Clic: ognuno viene collegato al morsetto, nodo o filo più vicino (entro "
+                        "15 mm).",
+                        "Wire ends with the red marker are not connected to anything. Click: each "
+                        "one is connected to the nearest terminal, node or wire (within 15 mm)."),
+    "tip_act_sound": ("Attiva o disattiva i suoni (esplosione, cicalino, campanello). Con la X "
+                      "rossa sull'altoparlante i suoni sono spenti.",
+                      "Turn sounds on or off (explosion, buzzer, doorbell). A red X on the "
+                      "speaker means sounds are off."),
     # ---------------------------------------------------------------- aiuto
     "tip_act_help_keys": ("Elenco dei tasti e dei comandi del mouse.",
                           "List of keys and mouse commands."),

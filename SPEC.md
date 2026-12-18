@@ -39,6 +39,10 @@ richieda di ristrutturare l'editor.
 - **Splash screen** all'avvio, nella lingua usata l'ultima volta, con i crediti: nome e versione del
   programma, autore (Claudio Ferrero), "Programma generato con Claude Opus (Anthropic)" e una fila
   di simboli dei tre livelli. Resta circa 3 secondi; un clic lo chiude prima.
+- **Saluto alla chiusura**: chiuso il programma (dopo l'eventuale "Salvare le modifiche?"), compare
+  per circa 2,5 secondi una finestra nello stesso stile, nella lingua in uso, che ringrazia ("Grazie
+  per aver usato SchemaCAD e Simulazione!") e saluta ("Arrivederci e buon lavoro con i tuoi
+  circuiti."); un clic la chiude prima.
 
 - Layout simile a CADe_SIMU:
   - barra dei menu;
@@ -251,7 +255,18 @@ Python + Qt (PySide6), impacchettato con PyInstaller. L'installer si crea con In
 - Se i controlli trovano problemi, il programma **avvisa e chiede:**
   - mostra l'elenco dei problemi;
   - con un clic su un problema si va al punto dello schema;
-  - si sceglie tra *Avvia comunque* e *Annulla*.
+  - si sceglie tra *Avvia comunque* e *Annulla*; se ci sono fili scollegati c'è anche
+    **Collega i fili e avvia** (proposto per primo), che li collega da solo e parte.
+- **Fili scollegati, in tutti i livelli** (dalla v1.6.0):
+  - mentre si disegna, ogni estremo di filo non collegato ha un **marker rosso con "!"**;
+  - sopra il disegno, in alto a sinistra, compare il pulsante rosso **"Fili scollegati: n —
+    Collega"** (con il numero di estremi liberi del foglio); sparisce quando sono tutti collegati
+    e durante la simulazione;
+  - *Collega* unisce ogni estremo libero all'oggetto più vicino entro 15 mm, preferendo nell'ordine
+    un morsetto libero, un nodo o l'estremo libero di un altro filo, un morsetto già usato, il
+    tratto di un altro filo (che viene diviso con un nodo); il filo si allunga con tratti
+    orizzontali e verticali. Si può annullare (Ctrl+Z);
+  - gli estremi troppo lontani da tutto restano con il marker e la barra di stato lo dice.
 - **Pausa:** congela la simulazione, compresi i temporizzatori, per spiegare lo stato del circuito.
 - **Allo Stop tutto torna a riposo:** lo schema torna come disegnato.
 
@@ -369,11 +384,10 @@ Python + Qt (PySide6), impacchettato con PyInstaller. L'installer si crea con In
 - **All'avvio il programma chiede il livello:**
   - a ogni avvio, dopo lo splash, compare una finestra con un pulsante grande per ogni livello
     disponibile;
-  - la finestra è l'unica **in doppia lingua** (italiano e inglese insieme: domanda, nome e
-    descrizione di ogni livello);
-  - in alto un selettore **Italiano / English** (già scelta la lingua usata l'ultima volta) fissa la
-    lingua del programma: dopo la scelta del livello tutto è in quella lingua, che resta salvata
-    (si può sempre cambiare dal menu);
+  - in alto un selettore **Italiano / English** (già scelta la lingua usata l'ultima volta): la
+    finestra mostra una sola lingua e al clic cambia subito domanda, nomi e descrizioni dei livelli;
+  - la lingua scelta vale per tutto il programma dopo la scelta del livello e resta salvata (si può
+    sempre cambiare dal menu);
   - è già evidenziato il livello usato l'ultima volta (alla prima esecuzione *Scuola superiore*);
   - se il programma si avvia aprendo un file `.scs` (doppio clic sul file), non chiede nulla e usa il livello salvato nel progetto.
 - **Il livello è salvato nel progetto** (`.scs`):
@@ -429,7 +443,7 @@ Numero limitato di funzioni, per bambini che costruiscono i primi circuiti.
   - il pulsante **Stop** torna al disegno e riporta tutto a riposo.
 - Un carico funziona quando è collegato al + e al − della batteria in un circuito chiuso.
 - I fili percorsi da corrente si evidenziano: + rosso, − blu.
-- Controllo prima della prova: solo gli **estremi di filo non collegati**. Il messaggio è semplice; si sceglie tra *Prova comunque* e *Annulla*.
+- Controllo prima della prova: solo gli **estremi di filo non collegati**. Il messaggio è semplice; si sceglie tra *Collega i fili e avvia*, *Prova comunque* e *Annulla*. Marker e pulsante *Collega* come nella sezione 4.
 - Pulsanti e interruttori funzionano anche con un tasto della tastiera associato in automatico, preso dal numero del nome (S1 → 1, S2 → 2… fino a 9), mostrato vicino al simbolo.
 
 **Cortocircuito**
@@ -442,8 +456,9 @@ Numero limitato di funzioni, per bambini che costruiscono i primi circuiti.
 - Cortocircuito: suono di **esplosione**, una sola volta, quando compare la nuvoletta.
 - Cicalino: **tono continuo e morbido** (nota sol, volume basso, leggero tremolo) finché almeno un
   cicalino è alimentato. Si ferma quando il cicalino si spegne, al cortocircuito e con **Stop**.
-- I suoni si attivano e si disattivano con la voce **Suoni** del menu Simulazione, anche durante la
-  prova; la scelta viene ricordata.
+- I suoni si attivano e si disattivano con la voce **Suoni** del menu Simulazione oppure con il
+  **pulsante con l'altoparlante** in fondo alla barra principale, ben visibile (onde verdi: suoni
+  attivi; X rossa: suoni spenti), anche durante la prova; la scelta viene ricordata.
 - I suoni sono generati dal programma: nessun file audio esterno. Se il computer non ha l'audio il
   programma funziona lo stesso, senza suoni.
 
@@ -475,7 +490,7 @@ Numero limitato di funzioni, per bambini che costruiscono i primi circuiti.
 
 - Interfaccia del livello superiore: più fogli, cornice e **cartiglio**, annotazioni, finestra delle proprietà (doppio clic), pausa della simulazione.
 - La barra a categorie mostra solo le categorie della Scuola media (6.2).
-- Dal livello elementare restano la **nuvoletta** e i **suoni** (esplosione, cicalino che suona, voce *Suoni* nel menu Simulazione).
+- Dal livello elementare restano la **nuvoletta** e i **suoni** (esplosione, cicalino che suona, voce *Suoni* nel menu Simulazione e pulsante nella barra).
 
 ### 6.2 Simboli
 
@@ -503,7 +518,7 @@ Aspetto **tecnico ma non professionale**: disegni al tratto come quelli dei libr
 | | Lampadina | Tensione nominale | Luminosità secondo la tensione |
 | | Motorino con ventola | Tensione nominale | Gira più o meno veloce secondo la tensione; il verso dipende dalla polarità |
 | | Cicalino | Tensione nominale | Suona (tono continuo) quando è alimentato; vibra e mostra "bzz" |
-| | Campanello din-don | Tensione nominale | "Din" (nota acuta) quando arriva la corrente, "don" (nota grave) quando manca: suono e animazione del pistoncino che colpisce le due barre, con la notina e la scritta |
+| | Campanello din-don | Tensione nominale | "Din" (nota acuta) quando arriva la corrente, "don" (nota grave) quando manca: suono e animazione del pistoncino che colpisce le due barre, con la notina e la scritta; volume moderato (dimezzato nella v1.6.0) |
 | | Luce rotante | Tensione nominale | Arancione, lampeggia e gira quando è alimentata |
 | | Tubo fluorescente | Tensione nominale | All'accensione sfarfalla per circa 1 secondo con i filamenti accesi, poi luce bianca fissa con alone |
 | Temporizzatori | Temporizzatore TON | Tempo (0,5–60 s), tensione nominale | Modulo con bobina A1-A2 e contatto di scambio 15 (comune), 16 (NC), 18 (NA): con la bobina alimentata la clessidra scorre e, finito il tempo, il contatto passa da 15-16 a 15-18; tolta la corrente torna subito a riposo |
@@ -558,8 +573,8 @@ Aspetto **tecnico ma non professionale**: disegni al tratto come quelli dei libr
 9. Campanello comandato da un pulsante: premendo si sente "din", lasciando "don".
 10. Con il circuito chiuso alimentatori e batterie mostrano l'animazione dell'energia, la lampadina accesa
     è animata, il cicalino vibra e suona, il tubo fluorescente sfarfalla e poi resta acceso.
-11. All'avvio compaiono lo splash con i crediti e poi la scelta del livello in italiano e inglese,
-    con il selettore della lingua: scegliendo English tutto il programma è in inglese.
+11. All'avvio compaiono lo splash con i crediti e poi la scelta del livello con il selettore della
+    lingua: con English la finestra passa subito in inglese e poi tutto il programma è in inglese.
 12. Interruttore sulla bobina di un TON da 2 s con una lampadina su 15-18: la lampadina si accende
     2 s dopo la chiusura e la clessidra mostra il tempo che passa; con un pausa-lavoro la lampadina
     lampeggia con i tempi impostati.

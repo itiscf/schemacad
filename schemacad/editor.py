@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsView, QMenu
 from . import levels
 from .i18n import tr
 from .items import ComponentItem, JunctionItem, ShapeItem, TextItem, WireItem, paint_symbol
-from .render import GHOST, SEL
+from .render import GHOST, SEL, RenderFlags
 from .settings import settings
 from .symbols import LIB
 
@@ -768,6 +768,22 @@ class EditorView(QGraphicsView):
         if m in ("wire", "line", "rect", "ellipse", "text") or \
                 (m == "place" and self.place == "@junction"):
             self._draw_snap_marker(p)
+        if m != "sim" and self.sheet is not None and not RenderFlags.printing:
+            self._draw_free_markers(p)
+
+    def _draw_free_markers(self, p):
+        """Marker rosso con "!" sugli estremi di filo non collegati."""
+        ends = free_ends(self.sheet)
+        if self.mode == "wire" and self.wire_pts:
+            return   # filo in costruzione: il marker comparirebbe sul punto di partenza
+        for w, end, q in ends:
+            r = self.px(9)
+            p.setPen(QPen(QColor(255, 255, 255), self.px(1.5)))
+            p.setBrush(QBrush(QColor(211, 47, 47, 225)))
+            p.drawEllipse(q, r, r)
+            p.setPen(QPen(QColor(255, 255, 255), self.px(2.6), Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(q.x(), q.y() - r * 0.55), QPointF(q.x(), q.y() + r * 0.1))
+            p.drawPoint(QPointF(q.x(), q.y() + r * 0.5))
 
     def _draw_snap_marker(self, p):
         s = self.hover
@@ -797,6 +813,105 @@ class EditorView(QGraphicsView):
 # ---------------------------------------------------------------------------
 # Operazioni sui fili
 # ---------------------------------------------------------------------------
+
+AUTO_RADIUS = 15.0    # mm: distanza massima per il collegamento automatico
+
+
+def free_ends(sc):
+    """Estremi di filo non collegati: lista di (filo, estremo 0/1, punto)."""
+    out = []
+    for w in sc.wires():
+        for end, ref in ((0, w.a), (1, w.b)):
+            if ref is None and w.pts:
+                out.append((w, end, QPointF(w.pts[0] if end == 0 else w.pts[-1])))
+    return out
+
+
+def _target_for(sc, w, end, p):
+    """Oggetto più vicino a cui collegare l'estremo libero (morsetti liberi per primi)."""
+    best = None
+
+    def cand(prio, d, kind, q, **kw):
+        nonlocal best
+        if d <= AUTO_RADIUS and (best is None or (prio, d) < (best[0], best[1])):
+            best = (prio, d, kind, QPointF(q), kw)
+
+    other = w.b if end == 0 else w.a
+    for c in sc.components():
+        free = sc.free_terminals(c)
+        for t, tp in c.terminals():
+            if other == ("c", c.uid, t.id):
+                continue          # non richiudere il filo sullo stesso morsetto
+            d = math.hypot(tp.x() - p.x(), tp.y() - p.y())
+            cand(0 if t.id in free else 2, d, "term", tp, ref=("c", c.uid, t.id))
+    for j in sc.junctions():
+        if other == ("j", j.uid):
+            continue
+        jp = j.pos()
+        cand(1, math.hypot(jp.x() - p.x(), jp.y() - p.y()), "junc", jp, ref=("j", j.uid))
+    for o in sc.wires():
+        if o is w:
+            continue
+        for e2, ref in ((0, o.a), (1, o.b)):
+            q = o.pts[0] if e2 == 0 else o.pts[-1]
+            if ref is None:
+                cand(1, math.hypot(q.x() - p.x(), q.y() - p.y()), "wend", q, wire=o, end=e2)
+        for i, (a, b) in enumerate(o.segments()):
+            q, d = seg_project(p, a, b)
+            cand(3, d, "wseg", q, wire=o, seg=i)
+    return best
+
+
+def auto_connect(sc, w, end):
+    """Collega l'estremo libero `end` del filo w all'oggetto più vicino, allungando il filo
+    con tratti orizzontali e verticali. True se collegato."""
+    p = QPointF(w.pts[0] if end == 0 else w.pts[-1])
+    best = _target_for(sc, w, end, p)
+    if best is None:
+        return False
+    _, _, kind, q, kw = best
+    if kind == "term" or kind == "junc":
+        ref = kw["ref"]
+    elif kind == "wend":
+        j = JunctionItem()
+        j.setPos(q)
+        sc.add(j)
+        kw["wire"].set_ref(kw["end"], ("j", j.uid))
+        ref = ("j", j.uid)
+    else:
+        ref = split_wire(sc, kw["wire"], kw["seg"], q)
+    q = sc.anchor_pos(ref) or q
+    # tratto di collegamento: dritto se allineato, altrimenti a L
+    if same(p, q):
+        ext = []
+    elif abs(p.x() - q.x()) < 1e-4 or abs(p.y() - q.y()) < 1e-4:
+        ext = [q]
+    else:
+        prev = w.pts[1] if end == 0 else w.pts[-2]
+        horizontal = abs(prev.y() - p.y()) < 1e-4 if len(w.pts) > 1 else True
+        corner = QPointF(q.x(), p.y()) if horizontal else QPointF(p.x(), q.y())
+        ext = [corner, q]
+    pts = list(w.pts)
+    if end == 0:
+        pts = list(reversed(ext)) + pts
+    else:
+        pts = pts + ext
+    w.set_points(simplify(pts))
+    w.set_ref(end, ref)
+    sc.invalidate_conn()
+    return True
+
+
+def connect_all(sc):
+    """Collega tutti gli estremi liberi del foglio; ritorna (collegati, rimasti)."""
+    done = 0
+    for w, end, p in free_ends(sc):
+        if w.scene() is sc and w.ref(end) is None and auto_connect(sc, w, end):
+            done += 1
+    merge_junctions(sc)
+    sc.invalidate_conn()
+    return done, len(free_ends(sc))
+
 
 def split_wire(sc, w, i, p):
     """Divide il filo w nel punto p del segmento i e restituisce il riferimento del nodo."""

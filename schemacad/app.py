@@ -58,4 +58,8 @@ def main(argv=None):
     if files:
         w.open_path(os.path.abspath(files[0]))
     w.showMaximized()
-    return app.exec()
+    code = app.exec()
+    # saluto alla chiusura, nella lingua in uso (SPEC §3.1)
+    from .splash import show_goodbye
+    show_goodbye(app)
+    return code

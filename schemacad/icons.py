@@ -53,9 +53,36 @@ def _pen(w=2.0, c=DARK):
     return pen
 
 
+def _speaker(muted):
+    """Altoparlante: con le onde (suoni attivi) o con la X rossa (suoni spenti)."""
+    pm, p = _canvas(32)
+    p.setPen(_pen(1.6))
+    p.setBrush(QBrush(QColor(84, 110, 122)))
+    p.drawPolygon(QPolygonF([QPointF(4, 12), QPointF(10, 12), QPointF(17, 5), QPointF(17, 27),
+                             QPointF(10, 20), QPointF(4, 20)]))
+    if muted:
+        p.setPen(_pen(3.0, QColor(211, 47, 47)))
+        p.drawLine(QPointF(21, 11), QPointF(29, 21))
+        p.drawLine(QPointF(29, 11), QPointF(21, 21))
+    else:
+        p.setPen(_pen(2.2, QColor(46, 125, 50)))
+        p.setBrush(Qt.NoBrush)
+        for r in (5.0, 9.5):
+            p.drawArc(QRectF(17 - r, 16 - r, 2 * r, 2 * r), -50 * 16, 100 * 16)
+    p.end()
+    return pm
+
+
 def tool_icon(name):
     if name in _cache:
         return _cache[name]
+    if name == "sound":
+        # pulsante a due stati: onde quando i suoni sono attivi, X rossa quando sono spenti
+        ic = QIcon()
+        ic.addPixmap(_speaker(False), QIcon.Normal, QIcon.On)
+        ic.addPixmap(_speaker(True), QIcon.Normal, QIcon.Off)
+        _cache[name] = ic
+        return ic
     pm, p = _canvas(32)
     p.setPen(_pen())
     p.setBrush(Qt.NoBrush)

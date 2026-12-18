@@ -117,6 +117,9 @@ def test_categorie_e_cartiglio():
     w = MainWindow()
     w.load_project(Project.new(levels.MEDIA))
     assert len(w.cat_toolbar.actions()) == 4
+    for btn_action in w.cat_toolbar.actions():
+        txt = w.cat_toolbar.widgetForAction(btn_action).text()
+        assert "_" not in txt, "nome della categoria non tradotto: " + txt
     menus = [a.text().replace("&", "") for a in w.menuBar().actions()]
     assert "Foglio" in menus and not w.tabs.isHidden()
     assert w.actions_["act_properties"].text() == "Proprietà…"
@@ -524,20 +527,116 @@ def test_temporizzatori():
 
 
 def test_avvio_lingua():
-    """Splash nella lingua corrente; la scelta del livello è bilingue e fissa la lingua."""
+    """Splash nella lingua corrente; la scelta del livello mostra una lingua, che si cambia
+    con il selettore e resta per tutto il programma."""
     from schemacad.dialogs import LevelDialog
     from schemacad.i18n import tr
     i18n.set_language("en")
     assert tr("splash_author", author="X") == "Author:  X"
     d = LevelDialog(levels.AVAILABLE, levels.MEDIA, language="en")
     txt = d.buttons[levels.MEDIA].text()
-    assert "Scuola media" in txt and "Middle school" in txt, "livelli in due lingue"
+    assert "Middle school" in txt and "Scuola media" not in txt, "una sola lingua"
     assert d.language == "en" and d.lang_buttons["en"].isChecked()
     d.lang_buttons["it"].click()
     assert d.language == "it" and not d.lang_buttons["en"].isChecked()
+    txt = d.buttons[levels.MEDIA].text()
+    assert "Scuola media" in txt and "Middle school" not in txt, "cambia subito lingua"
+    assert "Per quale scuola" in d.title.text()
     d.buttons[levels.MEDIA].click()
     assert d.chosen == levels.MEDIA and d.language == "it"
     i18n.set_language("it")
+
+
+def test_pulsante_suoni():
+    """Nella barra principale c'è il pulsante dei suoni (elementare e media, non superiore)."""
+    from schemacad.mainwindow import MainWindow
+    for lv in levels.AVAILABLE:
+        levels.set_level(lv)
+        w = MainWindow()
+        tb = w.toolbars[0]
+        a = w.actions_["act_sound"]
+        assert (a in tb.actions()) == levels.has_cloud(lv), lv
+        assert not a.icon().isNull()
+        if levels.has_cloud(lv):
+            before = a.isChecked()
+            a.trigger()
+            assert a.isChecked() != before and sounds.enabled() == a.isChecked()
+            assert settings().sound == a.isChecked()
+            a.trigger()
+            assert a.isChecked() == before
+        close(w)
+
+
+def test_fili_scollegati_e_collega():
+    """Estremi liberi: marker e pulsante Collega; il collegamento automatico li unisce
+    all'oggetto più vicino e la prova funziona; quelli lontani restano segnalati."""
+    from PySide6.QtCore import QPointF as P
+    from schemacad.editor import free_ends
+    from schemacad.mainwindow import MainWindow
+    levels.set_level(levels.MEDIA)
+    w = MainWindow()
+    w.load_project(Project.new(levels.MEDIA))
+    k = Media(w.project)
+    g = k.c("m_psu", v="12")
+    l = k.c("m_lamp", vn="12")
+    sc = k.sc
+    # + → lampadina: il filo finisce 3 mm a sinistra e 5 mm sopra il morsetto 1
+    t1 = l.term_pos("1")
+    gp = g.term_pos("+")
+    sc.add(WireItem([gp, P(gp.x(), t1.y() - 5), P(t1.x() - 3, t1.y() - 5)],
+                    ("c", g.uid, "+"), None))
+    k.w(l, "2", g, "-")
+    # filo lontano da tutto
+    sc.add(WireItem([P(250, 180), P(270, 180)], None, None))
+    w.commit()
+    assert len(free_ends(sc)) == 3
+    assert w.btn_connect.isVisibleTo(w) and "3" in w.btn_connect.text()
+    w.btn_connect.click()
+    ends = free_ends(sc)
+    assert len(ends) == 2 and all(e[0].pts[0].x() >= 250 for e in ends), "resta il filo lontano"
+    wire = next(x for x in sc.wires() if x.a == ("c", g.uid, "+"))
+    assert wire.b == ("c", l.uid, "1") and wire.pts[-1] == t1
+    assert all(abs(a.x() - b.x()) < 1e-6 or abs(a.y() - b.y()) < 1e-6
+               for a, b in wire.segments()), "solo tratti orizzontali e verticali"
+    assert w.btn_connect.isVisibleTo(w) and "2" in w.btn_connect.text()
+    w.undo()
+    assert len(free_ends(w.view.scene())) == 3, "si può annullare"
+    w.redo()
+    # il filo lontano si toglie: niente più pulsante, la lampadina si accende
+    sc = w.view.scene()
+    for x in [x for x in sc.wires() if x.a is None and x.b is None]:
+        sc.remove(x)
+    w.commit()
+    assert not w.btn_connect.isVisibleTo(w)
+    w.start_sim()
+    lamp = next(c for c in sc.components() if c.sym.id == "m_lamp")
+    assert lamp.state["on"]
+    assert not w.btn_connect.isVisibleTo(w), "in simulazione il pulsante non c'è"
+    close(w)
+    # estremo libero vicino al tratto di un altro filo: il filo viene diviso con un nodo
+    from schemacad.editor import auto_connect
+    k = Media()
+    sc = k.sc
+    sc.add(WireItem([P(20, 50), P(80, 50)], None, None))
+    x = WireItem([P(50, 70), P(50, 58)], None, None)
+    sc.add(x)
+    assert auto_connect(sc, x, 1) and x.b[0] == "j"
+    assert x.pts[-1] == P(50, 50) and len(sc.wires()) == 3
+
+
+def test_saluto_alla_chiusura():
+    """Alla chiusura compare il saluto con il ringraziamento, nella lingua in uso."""
+    import time
+    from schemacad.i18n import tr
+    from schemacad.splash import show_goodbye, splash_pixmap
+    for lang, word in (("it", "Grazie"), ("en", "Thank you")):
+        i18n.set_language(lang)
+        assert tr("goodbye_title").startswith(word)
+        assert not splash_pixmap(goodbye=True).isNull()
+    i18n.set_language("it")
+    t = time.monotonic()
+    sp = show_goodbye(app, 0.2)
+    assert not sp.isVisible() and time.monotonic() - t < 5
 
 
 def test_autore_e_suggerimenti():

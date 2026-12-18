@@ -103,7 +103,7 @@ def _write_wav(path, samples):
 _MAKERS = {"buzzer": _buzzer_samples, "explosion": _explosion_samples,
            "din": lambda: _chime_samples(659.25),     # mi
            "don": lambda: _chime_samples(523.25)}     # do
-_VOLUME = {"buzzer": 0.45, "explosion": 0.9, "din": 0.7, "don": 0.7}
+_VOLUME = {"buzzer": 0.45, "explosion": 0.9, "din": 0.35, "don": 0.35}
 
 
 def sound_file(name):
