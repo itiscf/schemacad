@@ -1,7 +1,8 @@
 """Suoni del livello Scuola elementare (SPEC §5.4).
 
 - esplosione: una volta, quando c'è un cortocircuito;
-- cicalino: tono continuo e morbido finché almeno un cicalino è acceso.
+- cicalino: tono continuo e morbido finché almeno un cicalino è acceso;
+- campanello: "din" (nota acuta) quando arriva la corrente, "don" (grave) quando manca.
 
 I suoni sono generati al primo uso (modulo wave, nessun file esterno) e salvati nella
 cartella temporanea; la riproduzione usa QSoundEffect, che mescola più suoni insieme.
@@ -23,6 +24,7 @@ _failed = False        # audio non disponibile: si resta muti senza errori
 
 buzzer_on = False      # stato logico del cicalino
 explosions = 0         # numero di esplosioni richieste
+chimes = []            # suoni del campanello richiesti, in ordine ("din" / "don")
 
 
 def set_enabled(on):
@@ -75,6 +77,20 @@ def _explosion_samples():
     return [0.9 * x / peak for x in out]
 
 
+def _chime_samples(freq):
+    """Nota di campana tubolare: parziali inarmoniche che si spengono a velocità diverse."""
+    partials = ((1.0, 1.0, 1.6), (2.76, 0.45, 0.6), (5.40, 0.25, 0.3), (8.93, 0.12, 0.15))
+    n = int(RATE * 1.8)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        attack = 1 - math.exp(-t / 0.003)
+        v = sum(a * math.exp(-t / d) * math.sin(2 * math.pi * freq * k * t)
+                for k, a, d in partials)
+        out.append(0.45 * attack * v)
+    return out
+
+
 def _write_wav(path, samples):
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
@@ -84,13 +100,15 @@ def _write_wav(path, samples):
                                for s in samples))
 
 
-_MAKERS = {"buzzer": _buzzer_samples, "explosion": _explosion_samples}
-_VOLUME = {"buzzer": 0.45, "explosion": 0.9}
+_MAKERS = {"buzzer": _buzzer_samples, "explosion": _explosion_samples,
+           "din": lambda: _chime_samples(659.25),     # mi
+           "don": lambda: _chime_samples(523.25)}     # do
+_VOLUME = {"buzzer": 0.45, "explosion": 0.9, "din": 0.7, "don": 0.7}
 
 
 def sound_file(name):
     """Percorso del file WAV (generato se manca)."""
-    d = os.path.join(tempfile.gettempdir(), "SchemaCAD_sounds_v1")
+    d = os.path.join(tempfile.gettempdir(), "SchemaCAD_sounds_v2")
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, name + ".wav")
     if not os.path.exists(path):
@@ -163,6 +181,12 @@ def explosion():
     global explosions
     explosions += 1
     _play("explosion")
+
+
+def chime(which):
+    """Campanello: which = "din" oppure "don"."""
+    chimes.append(which)
+    _play(which)
 
 
 def stop_all():

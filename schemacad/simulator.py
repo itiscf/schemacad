@@ -26,17 +26,20 @@ POT_COLOR = {"L1": QColor("#8d5524"), "L2": QColor("#111111"), "L3": QColor("#7a
 SHORT_COLOR = QColor("#ff00c8")
 CURRENT_W = 0.75
 
-NO_IDS = {"pb_no", "sel_no", "ls_no", "aux_no", "t_no_on", "t_no_off", "th_no",
+NO_IDS = {"pb_no", "sel_no", "ls_no", "aux_no", "t_no_on", "t_no_off", "t_no_cyc", "th_no",
           "k_button", "k_switch"}
-NC_IDS = {"pb_nc", "sel_nc", "ls_nc", "estop", "aux_nc", "t_nc_on", "t_nc_off", "th_nc"}
+NC_IDS = {"pb_nc", "sel_nc", "ls_nc", "estop", "aux_nc", "t_nc_on", "t_nc_off", "t_nc_cyc",
+          "th_nc"}
 CT_IDS = {"pressure", "thermostat", "float"}
 MOMENTARY = {"pb_no", "pb_nc", "k_button"}
 TOGGLE = {"sel_no", "sel_nc", "ls_no", "ls_nc", "estop", "prox2", "prox3", "k_switch"} | CT_IDS
 BREAKERS = {"mt", "disc", "mpcb"}
-TWO_TERM_LOADS = {"coil", "coil_ton", "coil_toff", "valve", "lamp", "buzzer", "siren",
+TWO_TERM_LOADS = {"coil", "coil_ton", "coil_toff", "coil_tpl", "valve", "lamp", "buzzer", "siren",
                   "resistor", "motor1", "k_bulb", "k_fan", "k_buzzer",
                   "k_beacon"}
-COILS = {"coil", "coil_ton", "coil_toff"}
+COILS = {"coil", "coil_ton", "coil_toff", "coil_tpl"}
+TIMER_COILS = {"coil_ton", "coil_toff", "coil_tpl"}
+FLIP_TIME = 0.35      # secondi in cui la clessidra si capovolge (pausa-lavoro)
 
 
 def _pole_pairs(comp, n=None):
@@ -79,8 +82,8 @@ class Simulator:
                 self.user[c.uid] = {"pos": 0}
             elif sid == "plc_out":
                 self.user[c.uid] = {"outputs": {}}
-            if sid in ("coil_ton", "coil_toff"):
-                self.timers[c.uid] = {"elapsed": 0.0, "active": False}
+            if sid in TIMER_COILS:
+                self.timers[c.uid] = {"elapsed": 0.0, "active": False, "flip_t": None}
         for s in self.project.sheets:
             s.clearSelection()
         self.solve()
@@ -188,7 +191,17 @@ class Simulator:
             c = self.by_uid[uid]
             T = float(c.props.get("time", 5.0))
             on = self.coil_on.get(uid, False)
-            if c.sym.id == "coil_ton":
+            if c.sym.id == "coil_tpl":
+                # pausa-lavoro: alimentata, alterna pausa (contatti a riposo) e lavoro
+                if on:
+                    t["elapsed"] += dt
+                    T = float(c.props.get("work" if t["active"] else "pause", 2.0))
+                    if t["elapsed"] >= T:
+                        t["elapsed"] -= T
+                        t["active"] = not t["active"]
+                        t["flip_t"] = self.anim_t
+                    changed = True
+            elif c.sym.id == "coil_ton":
                 if on and not t["active"]:
                     t["elapsed"] += dt
                     if t["elapsed"] >= T:
@@ -351,10 +364,11 @@ class Simulator:
                 t = self.timers[c.uid]
                 t["active"] = True
                 t["elapsed"] = 0.0
-            if c.sym.id == "coil_ton" and not self.coil_on.get(c.uid):
+            if c.sym.id in ("coil_ton", "coil_tpl") and not self.coil_on.get(c.uid):
                 t = self.timers[c.uid]
                 t["active"] = False
                 t["elapsed"] = 0.0
+                t["flip_t"] = None
             if c.uid in self.timers and self.timers[c.uid]["active"]:
                 kt.add(c.name)
         f_trip = frozenset(c.name for c in self.comps
@@ -476,10 +490,25 @@ class Simulator:
             if c.uid in self.timers:
                 t = self.timers[c.uid]
                 T = float(c.props.get("time", 5.0))
-                counting = (sid == "coil_ton" and self.coil_on.get(c.uid) and not t["active"]) or \
-                           (sid == "coil_toff" and not self.coil_on.get(c.uid) and t["active"])
+                on = self.coil_on.get(c.uid)
+                if sid == "coil_tpl":
+                    T = float(c.props.get("work" if t["active"] else "pause", 2.0))
+                    counting = on
+                else:
+                    counting = (sid == "coil_ton" and on and not t["active"]) or \
+                               (sid == "coil_toff" and not on and t["active"])
                 if counting:
                     st["remain"] = max(0.0, T - t["elapsed"])
+                    st["hg"] = min(1.0, t["elapsed"] / T) if T > 0 else 1.0
+                elif sid == "coil_toff":
+                    st["hg"] = 0.0 if on else 1.0      # in attesa (sopra) / finito (sotto)
+                else:
+                    st["hg"] = 1.0 if t["active"] else 0.0
+                ft = t.get("flip_t")
+                if counting and ft is not None and self.anim_t - ft < FLIP_TIME:
+                    # si capovolge: la sabbia, tutta sotto, con mezzo giro torna sopra
+                    st["flip"] = 180.0 * (self.anim_t - ft) / FLIP_TIME
+                    st["hg"] = 1.0
             if st != c.state:
                 c.state = st
                 c.update()

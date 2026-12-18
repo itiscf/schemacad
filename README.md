@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Risultati in `dist\`:
 - `SchemaCAD_portable.exe` — versione portable, un solo file, nessuna installazione;
 - `SchemaCAD\` — cartella del programma usata dall'installer;
-- `SchemaCAD_Setup_1.5.0.exe` — installer, creato solo se è installato Inno Setup 6.
+- `SchemaCAD_Setup_1.6.0.exe` — installer, creato solo se è installato Inno Setup 6.
 
 ## Struttura
 | File | Contenuto |

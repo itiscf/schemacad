@@ -128,6 +128,9 @@ S = {
     "p_coil_voltage": ("Tensione bobina", "Coil voltage"),
     "p_poles": ("Numero di poli", "Number of poles"),
     "p_time": ("Tempo", "Time"),
+    "p_pause": ("Tempo di pausa (s)", "Pause time (s)"),
+    "p_work": ("Tempo di lavoro (s)", "Work time (s)"),
+    "cat_m_timers": ("Temporizzatori", "Timers"),
     "p_color": ("Colore", "Colour"),
     "p_stype": ("Tipo di sensore", "Sensor type"),
     "p_out": ("Uscita", "Output"),
@@ -273,6 +276,12 @@ S = {
     "level_superiore_desc": ("Schemi di comando, potenza e\nautomazione (simboli IEC 60617).",
                              "Control, power and automation\ndiagrams (IEC 60617 symbols)."),
     "st_level": ("Livello", "Level"),
+    "splash_version": ("Versione {version}", "Version {version}"),
+    "splash_subtitle": ("Schemi elettrici e simulazione", "Circuit diagrams and simulation"),
+    "splash_author": ("Autore:  {author}", "Author:  {author}"),
+    "splash_generated": ("Programma generato con Claude Opus (Anthropic)",
+                         "Program generated with Claude Opus (Anthropic)"),
+    "splash_click": ("Clic per continuare", "Click to continue"),
     "dlg_level_title": ("Scegli il livello", "Choose the level"),
     "dlg_level_text": ("Per quale scuola vuoi usare il programma?",
                        "Which school do you want to use the program for?"),
@@ -404,6 +413,12 @@ def tr(key, **kw):
         return key
     s = v[0] if _LANG == "it" else v[1]
     return s.format(**kw) if kw else s
+
+
+def both(key):
+    """Lo stesso testo in italiano e in inglese: (it, en)."""
+    v = S.get(key)
+    return (v[0], v[1]) if v else (key, key)
 
 
 def language():

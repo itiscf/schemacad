@@ -182,6 +182,26 @@ TIPS = {
                         "Turns when powered; swapping + and − makes it turn the other way."),
     "tip_sym_m_buzzer": ("Suona quando la corrente entra dal +.",
                          "Buzzes when current enters at +."),
+    "tip_sym_m_chime": ("Campanello: fa \"din\" quando arriva la corrente e \"don\" quando "
+                        "la corrente manca, come quello di casa con il pulsante.",
+                        "Doorbell: goes \"ding\" when current arrives and \"dong\" when it "
+                        "stops, like the one at home with a push button."),
+    "tip_sym_m_fluo": ("Tubo fluorescente (neon): all'accensione sfarfalla per un attimo, poi "
+                       "fa una luce bianca e fissa.",
+                       "Fluorescent tube: flickers for a moment when switched on, then gives a "
+                       "steady white light."),
+    "tip_sym_m_ton": ("Temporizzatore TON: quando la bobina A1-A2 è alimentata la clessidra "
+                      "scorre; finito il tempo il contatto passa da 15-16 a 15-18.",
+                      "TON timer: when coil A1-A2 is powered the hourglass runs; when the time is "
+                      "up the contact switches from 15-16 to 15-18."),
+    "tip_sym_m_toff": ("Temporizzatore TOFF: il contatto 15-18 si chiude subito con la bobina "
+                       "alimentata e si riapre solo quando, tolta la corrente, è passato il tempo.",
+                       "TOFF timer: contact 15-18 closes as soon as the coil is powered and opens "
+                       "again only when the time has passed after the power is removed."),
+    "tip_sym_m_tpl": ("Temporizzatore pausa-lavoro: con la bobina alimentata alterna pausa "
+                      "(15-16) e lavoro (15-18); la clessidra si capovolge a ogni cambio.",
+                      "Pause-work timer: while the coil is powered it alternates pause (15-16) "
+                      "and work (15-18); the hourglass flips at every change."),
     "tip_sym_m_beacon": ("Luce arancione rotante e lampeggiante.",
                          "Rotating, flashing orange light."),
 }

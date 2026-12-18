@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowIcon(app_icon())
         self.resize(1300, 850)
+        self.chime_on = {}       # campanelli alimentati (per din / don)
         sounds.set_enabled(settings().sound)
         self.project = Project.new()
         self.history = []
@@ -838,6 +839,16 @@ class MainWindow(QMainWindow):
             sim.loads_on.get(c.uid, {}).get("on") for c in sim.comps
             if c.sym.id in ("k_buzzer", "m_buzzer")))
         sounds.set_buzzer(on)
+        # campanello: "din" quando arriva la corrente, "don" quando manca
+        if sim is None or sim.short:
+            return
+        for c in sim.comps:
+            if c.sym.id != "m_chime":
+                continue
+            now = bool(sim.loads_on.get(c.uid, {}).get("on"))
+            if now != self.chime_on.get(c.uid, False):
+                sounds.chime("din" if now else "don")
+                self.chime_on[c.uid] = now
 
     def insert_text(self, pos):
         dlg = TextDialog(parent=self)
@@ -978,6 +989,7 @@ class MainWindow(QMainWindow):
         RenderFlags.simulating = True
         if levels.has_cloud():
             sounds.preload()
+        self.chime_on = {}
         self.sim = (DCSimulator if levels.is_media(self.project.level) else Simulator)(self.project)
         self.sim.start()
         self.view.set_mode("sim")
@@ -995,6 +1007,7 @@ class MainWindow(QMainWindow):
         self.sim.stop()
         self.sim = None
         sounds.stop_all()
+        self.chime_on = {}
         if self.short_cloud is not None:
             if self.short_cloud.scene() is not None:
                 self.short_cloud.scene().removeItem(self.short_cloud)

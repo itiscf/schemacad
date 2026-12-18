@@ -276,6 +276,64 @@ def test_off_delay_and_plc():
     sim.stop()
 
 
+def test_pausa_lavoro_e_clessidra():
+    """Bobina pausa-lavoro: alimentata alterna pausa e lavoro; la clessidra scorre e si
+    capovolge a ogni fase; TON e TOFF mostrano la clessidra durante il conteggio."""
+    b = Builder()
+    L = b.c("line", pot="L1")
+    N = b.c("line", pot="N")
+    s = b.c("sel_no", "S1")
+    kt = b.c("coil_tpl", "KT1", pause=2.0, work=1.0)
+    tno = b.c("t_no_cyc", "KT1")
+    tnc = b.c("t_nc_cyc", "KT1")
+    h1 = b.c("lamp", "H1")
+    h2 = b.c("lamp", "H2")
+    b.w(L, "1", s, "13")
+    b.w(s, "14", kt, "A1")
+    b.w(L, "1", tno, "67")
+    b.w(L, "1", tnc, "55")
+    b.w(tno, "68", h1, "X1")
+    b.w(tnc, "56", h2, "X1")
+    for x in (kt,):
+        b.w(x, "A2", N, "1")
+    b.w(h1, "X2", N, "1")
+    b.w(h2, "X2", N, "1")
+    sim = b.sim()
+    assert kt.state["hg"] == 0.0 and "remain" not in kt.state, "ferma: sabbia tutta sopra"
+    assert not h1.state["on"] and h2.state["on"]
+    sim.press(s)
+    assert abs(kt.state["remain"] - 2.0) < 1e-6 and kt.state["hg"] == 0.0
+    sim.tick(1.0)
+    assert abs(kt.state["hg"] - 0.5) < 1e-6, "metà della sabbia è scesa"
+    assert not h1.state["on"] and h2.state["on"], "pausa: contatti a riposo"
+    sim.tick(1.05)
+    assert h1.state["on"] and not h2.state["on"], "lavoro"
+    assert "flip" in kt.state, "la clessidra si capovolge"
+    sim.tick(0.5)
+    assert "flip" not in kt.state and abs(kt.state["remain"] - 0.45) < 1e-6
+    sim.tick(0.5)
+    assert not h1.state["on"] and h2.state["on"], "di nuovo pausa"
+    sim.press(s)
+    assert not h1.state["on"] and kt.state["hg"] == 0.0 and "remain" not in kt.state
+    sim.stop()
+    # la clessidra della TON durante il conteggio
+    b = Builder()
+    L = b.c("line", pot="L1")
+    N = b.c("line", pot="N")
+    s = b.c("sel_no", "S1")
+    kt = b.c("coil_ton", "KT1", time=4.0)
+    b.w(L, "1", s, "13")
+    b.w(s, "14", kt, "A1")
+    b.w(kt, "A2", N, "1")
+    sim = b.sim()
+    sim.press(s)
+    sim.tick(1.0)
+    assert abs(kt.state["hg"] - 0.25) < 1e-6
+    sim.tick(3.5)
+    assert kt.state["hg"] == 1.0 and "remain" not in kt.state
+    sim.stop()
+
+
 def test_check_project():
     """Criterio 5: contatto KM3 senza bobina, fili scollegati, nomi duplicati."""
     i18n.set_language("it")

@@ -38,14 +38,20 @@ def main(argv=None):
     from .icons import app_icon
     app.setWindowIcon(app_icon())
     files = [a for a in argv[1:] if not a.startswith("-") and os.path.isfile(a)]
+    # splash con i crediti (SPEC §3.1), poi la scelta del livello
+    from .splash import show_splash
+    show_splash(app)
     # livello: quello del progetto aperto con doppio clic, altrimenti lo si chiede (SPEC §5.1)
     lv = _file_level(files[0]) if files else None
     if lv is None:
         from .dialogs import LevelDialog
-        dlg = LevelDialog(levels.AVAILABLE, levels.valid(settings().level))
+        dlg = LevelDialog(levels.AVAILABLE, levels.valid(settings().level), language=lang)
         if not dlg.exec() or not dlg.chosen:
             return 0
         lv = dlg.chosen
+        # da qui in poi tutto è nella lingua scelta nella finestra
+        i18n.set_language(dlg.language)
+        settings().language = dlg.language
     levels.set_level(lv)
     settings().level = lv
     w = MainWindow()

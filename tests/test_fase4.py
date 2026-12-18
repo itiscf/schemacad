@@ -106,7 +106,8 @@ def test_categorie_e_cartiglio():
     from schemacad.mainwindow import MainWindow
     levels.set_level(levels.MEDIA)
     cats = levels.categories()
-    assert [c[0] for c in cats] == ["cat_m_supply", "cat_m_switches", "cat_m_loads"]
+    assert [c[0] for c in cats] == ["cat_m_supply", "cat_m_switches", "cat_m_loads",
+                                     "cat_m_timers"]
     ids = [e[0] for _, _, es in cats for e in es if e]
     assert ids.count("m_psu") == 3
     for sid in ("m_aa", "m_li", "m_gel", "m_button", "m_switch", "m_dev", "m_comm", "m_inv",
@@ -115,7 +116,7 @@ def test_categorie_e_cartiglio():
         assert sid in ids, sid
     w = MainWindow()
     w.load_project(Project.new(levels.MEDIA))
-    assert len(w.cat_toolbar.actions()) == 3
+    assert len(w.cat_toolbar.actions()) == 4
     menus = [a.text().replace("&", "") for a in w.menuBar().actions()]
     assert "Foglio" in menus and not w.tabs.isHidden()
     assert w.actions_["act_properties"].text() == "Proprietà…"
@@ -399,6 +400,144 @@ def test_cicalino_suona():
     w.sim_press(s, None)
     assert not sounds.buzzer_on
     close(w)
+
+
+def test_campanello_din_don():
+    """Il campanello fa din quando arriva la corrente e don quando manca."""
+    from schemacad.mainwindow import MainWindow
+    levels.set_level(levels.MEDIA)
+    w = MainWindow()
+    w.load_project(Project.new(levels.MEDIA))
+    k = Media(w.project)
+    g = k.c("m_psu", v="12")
+    s = k.c("m_button")
+    d = k.c("m_chime", vn="12")
+    k.w(g, "+", s, "1")
+    k.w(s, "2", d, "1")
+    k.w(d, "2", g, "-")
+    w.commit()
+    del sounds.chimes[:]
+    w.start_sim()
+    assert sounds.chimes == [] and not d.state.get("on")
+    w.sim_press(s, None)
+    assert d.state["on"] and sounds.chimes == ["din"]
+    assert d.state["t0"] is not None and g.state["on"], "la sorgente mostra l'energia"
+    w.sim_release()
+    assert not d.state["on"] and sounds.chimes == ["din", "don"]
+    assert not g.state["on"], "senza corrente niente animazione della sorgente"
+    w.stop_sim()
+    assert sounds.chimes == ["din", "don"], "nessun suono allo stop"
+    close(w)
+
+
+def test_animazioni_media():
+    """Sorgenti, lampadina, cicalino, campanello e tubo fluorescente si animano; i disegni
+    non danno errori in nessuno stato."""
+    from PySide6.QtGui import QImage, QPainter
+    from schemacad.render import RenderFlags
+    k = Media()
+    g = k.c("m_aa", n="8")
+    loads = [k.c(sid, vn="12") for sid in ("m_lamp", "m_buzzer", "m_chime", "m_fluo")]
+    for ld in loads:   # tutti in parallelo sulla batteria
+        k.w(g, "+", ld, ld.sym.terms(ld.props)[0].id)
+        k.w(ld, ld.sym.terms(ld.props)[1].id, g, "-")
+    sim = k.sim()
+    assert all(c.sym.id in {x.sym.id for x in sim.animated}
+               for c in [g] + loads), "tutti animati"
+    assert g.state["on"] and all(ld.state["on"] for ld in loads)
+    img = QImage(400, 300, QImage.Format_ARGB32)
+    frames = []
+    for t in (0.0, 0.3, 0.6, 1.5, 3.0):
+        RenderFlags.anim_t = sim.anim_t = t
+        img.fill(0)
+        p = QPainter(img)
+        k.sc.render(p)
+        p.end()
+        frames.append(img.copy())
+    assert len({f.cacheKey() for f in frames}) == len(frames)
+    assert frames[0] != frames[1], "l'animazione cambia il disegno"
+    # tubo: sfarfalla in partenza, poi luce fissa
+    from schemacad.symbols_media import FLUO_FLICKER, FLUO_START
+    assert 0 in FLUO_FLICKER and FLUO_START < 2
+
+
+def _timer_circuit(sid, **props):
+    """Interruttore → bobina del temporizzatore; uscita 18 → H1, uscita 16 → H2."""
+    k = Media()
+    g = k.c("m_psu", v="12")
+    s = k.c("m_switch")
+    t = k.c(sid, vn="12", **props)
+    h1 = k.c("m_lamp", vn="12")
+    h2 = k.c("m_lamp", vn="12")
+    k.w(g, "+", s, "1")
+    k.w(s, "2", t, "A1")
+    k.w(t, "A2", g, "-")
+    k.w(g, "+", t, "15")
+    k.w(t, "18", h1, "1")
+    k.w(t, "16", h2, "1")
+    k.w(h1, "2", g, "-")
+    k.w(h2, "2", g, "-")
+    return k, k.sim(), s, t, h1, h2
+
+
+def test_temporizzatori():
+    """TON, TOFF e pausa-lavoro con il contatto di scambio 15-16-18 e la clessidra."""
+    k, sim, s, t, h1, h2 = _timer_circuit("m_ton", time=2.0)
+    assert not h1.state["on"] and h2.state["on"] and t.state["hg"] == 0.0
+    sim.press(s)
+    assert t.state["on"] and abs(t.state["remain"] - 2.0) < 1e-6
+    sim.tick(1.0)
+    assert abs(t.state["hg"] - 0.5) < 1e-6 and not h1.state["on"]
+    sim.tick(1.05)
+    assert h1.state["on"] and not h2.state["on"] and t.state["out"], "TON: dopo 2 s"
+    sim.press(s)
+    assert not h1.state["on"] and h2.state["on"], "TON: si spegne subito"
+
+    k, sim, s, t, h1, h2 = _timer_circuit("m_toff", time=3.0)
+    sim.press(s)
+    assert h1.state["on"] and "remain" not in t.state, "TOFF: si accende subito"
+    sim.press(s)
+    assert h1.state["on"] and abs(t.state["remain"] - 3.0) < 1e-6
+    sim.tick(2.0)
+    assert h1.state["on"] and abs(t.state["hg"] - 2 / 3) < 1e-6
+    sim.tick(1.05)
+    assert not h1.state["on"] and h2.state["on"], "TOFF: si spegne dopo 3 s"
+
+    k, sim, s, t, h1, h2 = _timer_circuit("m_tpl", pause=1.0, work=2.0)
+    sim.press(s)
+    on_times = []
+    for i in range(70):        # 7 secondi
+        sim.tick(0.1)
+        on_times.append(h1.state["on"])
+    # pausa 1 s, lavoro 2 s, pausa 1 s, lavoro 2 s, pausa…
+    assert on_times[5] is False and on_times[15] is True and on_times[35] is False
+    assert on_times[45] is True and on_times[65] is False
+    assert any(on_times) and t.state.get("remain") is not None
+    sim.press(s)
+    assert not h1.state["on"] and not t.state["out"]
+    # fermo e disegno senza errori in ogni stato
+    from PySide6.QtGui import QImage, QPainter
+    img = QImage(300, 200, QImage.Format_ARGB32)
+    p = QPainter(img)
+    k.sc.render(p)
+    p.end()
+
+
+def test_avvio_lingua():
+    """Splash nella lingua corrente; la scelta del livello è bilingue e fissa la lingua."""
+    from schemacad.dialogs import LevelDialog
+    from schemacad.i18n import tr
+    i18n.set_language("en")
+    assert tr("splash_author", author="X") == "Author:  X"
+    d = LevelDialog(levels.AVAILABLE, levels.MEDIA, language="en")
+    txt = d.buttons[levels.MEDIA].text()
+    assert "Scuola media" in txt and "Middle school" in txt, "livelli in due lingue"
+    assert d.language == "en" and d.lang_buttons["en"].isChecked()
+    d.lang_buttons["it"].click()
+    assert d.language == "it" and not d.lang_buttons["en"].isChecked()
+    d.buttons[levels.MEDIA].click()
+    assert d.chosen == levels.MEDIA and d.language == "it"
+    i18n.set_language("it")
 
 
 def test_autore_e_suggerimenti():

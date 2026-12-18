@@ -21,7 +21,7 @@ Progettazione e simulazione sono separate e si sviluppano in fasi successive.
 | 1 — Progettazione | Editor di schemi: simboli, fili, fogli, salvataggio, stampa | Completata (v1.0.0) |
 | 2 — Simulazione | Funzionamento del circuito disegnato | Completata (v1.1.0) |
 | 3 — Livelli di utilizzo | Menu Livello e livello Scuola elementare | Completata (v1.2.0; suoni, luce rotante ed etichette in v1.3.0) |
-| 4 — Livello Scuola media | Simboli tecnici, alimentatori e batterie, calcolo con volt e ohm | Completata (v1.4.0) |
+| 4 — Livello Scuola media | Simboli tecnici, alimentatori e batterie, calcolo con volt e ohm | Completata (v1.4.0; animazioni, campanello e tubo fluorescente in v1.6.0) |
 
 Le sezioni 3 e 4 descrivono il programma completo, che corrisponde al livello
 **Scuola superiore**.
@@ -35,6 +35,10 @@ richieda di ristrutturare l'editor.
 ## 3. Fase 1 — Progettazione
 
 ### 3.1 Interfaccia
+
+- **Splash screen** all'avvio, nella lingua usata l'ultima volta, con i crediti: nome e versione del
+  programma, autore (Claudio Ferrero), "Programma generato con Claude Opus (Anthropic)" e una fila
+  di simboli dei tre livelli. Resta circa 3 secondi; un clic lo chiude prima.
 
 - Layout simile a CADe_SIMU:
   - barra dei menu;
@@ -83,7 +87,8 @@ Categorie della prima versione:
 
 **Temporizzatori**
 - Bobine ritardate all'eccitazione e alla diseccitazione
-- Contatti temporizzati NA e NC
+- Bobina pausa-lavoro (intermittenza con tempo di pausa e tempo di lavoro), dalla v1.6.0
+- Contatti temporizzati NA e NC (ritardati all'eccitazione, alla diseccitazione, pausa-lavoro)
 
 **Utilizzatori e segnalazione**
 - Lampade di segnalazione (con colore)
@@ -285,9 +290,15 @@ Python + Qt (PySide6), impacchettato con PyInstaller. L'installer si crea con In
 
 - Scorrono in **tempo reale**: un timer da 5 s impiega 5 s.
 - Accanto al temporizzatore attivo si vede il **conto alla rovescia** del tempo residuo.
-- Comportamento dei due tipi:
+- In simulazione dentro la bobina compare una **clessidra animata**: la sabbia scende mentre il
+  tempo scorre (granelli che cadono), è tutta sotto a tempo finito; nella pausa-lavoro si
+  capovolge a ogni cambio di fase. Fuori dalla simulazione la bobina resta il simbolo IEC.
+- Comportamento dei tre tipi:
   - **ritardato all'eccitazione:** i contatti temporizzati commutano trascorso il tempo dall'eccitazione della bobina;
-  - **ritardato alla diseccitazione:** i contatti commutano subito all'eccitazione e tornano a riposo trascorso il tempo dalla diseccitazione.
+  - **ritardato alla diseccitazione:** i contatti commutano subito all'eccitazione e tornano a riposo trascorso il tempo dalla diseccitazione;
+  - **pausa-lavoro:** finché la bobina è alimentata alterna una pausa (contatti a riposo) e un
+    lavoro (contatti commutati), ognuno con il suo tempo; si comincia con la pausa. Tolta
+    l'alimentazione i contatti tornano subito a riposo.
 - Se la bobina perde alimentazione prima della fine del tempo, il conteggio si azzera.
 
 ### 4.6 PLC
@@ -356,7 +367,13 @@ Python + Qt (PySide6), impacchettato con PyInstaller. L'installer si crea con In
   Poiché simboli e funzioni cambiano, si passa a un progetto nuovo e vuoto del nuovo livello
   (prima il programma chiede se salvare le modifiche).
 - **All'avvio il programma chiede il livello:**
-  - a ogni avvio compare una finestra con un pulsante grande per ogni livello disponibile;
+  - a ogni avvio, dopo lo splash, compare una finestra con un pulsante grande per ogni livello
+    disponibile;
+  - la finestra è l'unica **in doppia lingua** (italiano e inglese insieme: domanda, nome e
+    descrizione di ogni livello);
+  - in alto un selettore **Italiano / English** (già scelta la lingua usata l'ultima volta) fissa la
+    lingua del programma: dopo la scelta del livello tutto è in quella lingua, che resta salvata
+    (si può sempre cambiare dal menu);
   - è già evidenziato il livello usato l'ultima volta (alla prima esecuzione *Scuola superiore*);
   - se il programma si avvia aprendo un file `.scs` (doppio clic sul file), non chiede nulla e usa il livello salvato nel progetto.
 - **Il livello è salvato nel progetto** (`.scs`):
@@ -485,11 +502,23 @@ Aspetto **tecnico ma non professionale**: disegni al tratto come quelli dei libr
 | | Resistenza | Valore (serie da 10 Ω a 100 kΩ) | Bande colorate secondo il codice dei colori e valore scritto |
 | | Lampadina | Tensione nominale | Luminosità secondo la tensione |
 | | Motorino con ventola | Tensione nominale | Gira più o meno veloce secondo la tensione; il verso dipende dalla polarità |
-| | Cicalino | Tensione nominale | Suona (tono continuo) quando è alimentato |
+| | Cicalino | Tensione nominale | Suona (tono continuo) quando è alimentato; vibra e mostra "bzz" |
+| | Campanello din-don | Tensione nominale | "Din" (nota acuta) quando arriva la corrente, "don" (nota grave) quando manca: suono e animazione del pistoncino che colpisce le due barre, con la notina e la scritta |
 | | Luce rotante | Tensione nominale | Arancione, lampeggia e gira quando è alimentata |
+| | Tubo fluorescente | Tensione nominale | All'accensione sfarfalla per circa 1 secondo con i filamenti accesi, poi luce bianca fissa con alone |
+| Temporizzatori | Temporizzatore TON | Tempo (0,5–60 s), tensione nominale | Modulo con bobina A1-A2 e contatto di scambio 15 (comune), 16 (NC), 18 (NA): con la bobina alimentata la clessidra scorre e, finito il tempo, il contatto passa da 15-16 a 15-18; tolta la corrente torna subito a riposo |
+| | Temporizzatore TOFF | Tempo, tensione nominale | Il contatto passa a 15-18 subito con la bobina alimentata; tolta la corrente la clessidra scorre e, finito il tempo, torna a 15-16 |
+| | Temporizzatore pausa-lavoro | Tempo di pausa, tempo di lavoro, tensione nominale | Con la bobina alimentata alterna pausa (15-16) e lavoro (15-18); la clessidra si capovolge a ogni cambio |
+
+- **Animazioni** in simulazione:
+  - alimentatori e batterie che erogano corrente: un fulmine giallo che pulsa e pallini arancioni
+    che escono dal + e rientrano dal − (il verso convenzionale della corrente); ferme se il circuito
+    è aperto;
+  - lampadina accesa: alone che tremola e raggi che girano e si allungano;
+  - motorino, cicalino, campanello, luce rotante e tubo come nella tabella.
 
 - Selettori 1-0-2, 0-1-2 e leva: in simulazione un clic sulla **metà sinistra** del simbolo sposta di una posizione verso sinistra, un clic sulla **metà destra** verso destra. Con il tasto associato le posizioni si scorrono in ordine.
-- Nomi automatici: G (alimentazione), S (comandi), D (LED), R (resistenze), H (lampadina, luce rotante), M (motorino), HA (cicalino). Il tasto della prova si ricava dal nome come nell'elementare (S1 → 1) oppure si sceglie nelle proprietà.
+- Nomi automatici: G (alimentazione), S (comandi), D (LED), R (resistenze), H (lampadina, luce rotante, tubo fluorescente), M (motorino), HA (cicalino, campanello), KT (temporizzatori). Il tasto della prova si ricava dal nome come nell'elementare (S1 → 1) oppure si sceglie nelle proprietà.
 - Tensioni nominali dei carichi: 1,5 – 3 – 4,5 – 6 – 9 – 12 V (predefinita 12 V). Un carico funziona quando ha almeno metà della sua tensione nominale.
 
 ### 6.3 Simulazione con volt e ohm
@@ -519,11 +548,19 @@ Aspetto **tecnico ma non professionale**: disegni al tratto come quelli dei libr
 ### 6.5 Criteri di accettazione della fase 4
 
 1. Il menu **Livello** e la finestra di avvio offrono *Scuola media*; il progetto salva il livello.
-2. La barra a categorie mostra Alimentazione, Interruttori e Carichi con tutti i simboli della tabella 6.2; c'è il cartiglio.
+2. La barra a categorie mostra Alimentazione, Interruttori, Carichi e Temporizzatori con tutti i simboli della tabella 6.2; c'è il cartiglio.
 3. Alimentatore 9 V, resistenza da 330 Ω e LED rosso: il LED si accende (circa 21 mA).
 4. Stesso circuito senza resistenza: il LED si brucia, si sente l'esplosione e compare la nuvoletta "LED bruciato!".
 5. Portabatterie con 4 stilo: 6 V; con 10 stilo 15 V; più di 10 pile (o più di 5 al litio) non si possono impostare.
 6. Ogni comando collega i morsetti giusti in ogni posizione (deviatore, commutatore, invertitore, selettori, leva).
 7. Due lampadine con un deviatore: si accende l'una o l'altra; un invertitore fa cambiare il verso di rotazione del motorino.
 8. + e − di un alimentatore collegati direttamente: nuvoletta "Cortocircuito!" ed esplosione.
+9. Campanello comandato da un pulsante: premendo si sente "din", lasciando "don".
+10. Con il circuito chiuso alimentatori e batterie mostrano l'animazione dell'energia, la lampadina accesa
+    è animata, il cicalino vibra e suona, il tubo fluorescente sfarfalla e poi resta acceso.
+11. All'avvio compaiono lo splash con i crediti e poi la scelta del livello in italiano e inglese,
+    con il selettore della lingua: scegliendo English tutto il programma è in inglese.
+12. Interruttore sulla bobina di un TON da 2 s con una lampadina su 15-18: la lampadina si accende
+    2 s dopo la chiusura e la clessidra mostra il tempo che passa; con un pausa-lavoro la lampadina
+    lampeggia con i tempi impostati.
 

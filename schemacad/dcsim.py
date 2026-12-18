@@ -19,7 +19,9 @@ from .symbols_media import LED_VF, SEL_POS, _sel_out, vn
 # parametri elettrici
 R_INT = {"m_psu": 0.2, "m_aa": 0.15, "m_li": 0.1, "m_gel": 0.05}   # per elemento
 CELL_V = {"m_aa": 1.5, "m_li": 3.6}
-P_NOM = {"m_lamp": 1.0, "m_motor": 2.0, "m_buzzer": 0.2, "m_beacon": 2.0}   # watt
+P_NOM = {"m_lamp": 1.0, "m_motor": 2.0, "m_buzzer": 0.2, "m_beacon": 2.0,   # watt
+         "m_chime": 4.0, "m_fluo": 8.0,
+         "m_ton": 0.5, "m_toff": 0.5, "m_tpl": 0.5}      # bobine dei temporizzatori
 LED_RD = 5.0            # resistenza del LED acceso (ohm)
 LED_FULL = 0.020        # corrente di piena luminosità (A)
 LED_MAX = 0.040         # oltre questa corrente il LED si brucia (A)
@@ -31,6 +33,11 @@ I_EPS = 1e-4            # corrente sotto cui un filo non è "percorso da corrent
 SOURCES = set(R_INT)
 LOADS = set(P_NOM)
 POLARIZED = {"m_motor", "m_buzzer", "m_led"}
+TRANSIENT = {"m_chime", "m_fluo"}    # carichi animati anche dopo l'accensione o lo spegnimento
+TRANSIENT_TIME = 2.0                 # secondi di animazione dopo un cambio di stato
+SRC_ANIM = 1e-3                      # corrente oltre la quale la sorgente mostra l'energia
+MTIMERS = {"m_ton", "m_toff", "m_tpl"}
+FLIP_TIME = 0.35                     # capovolgimento della clessidra (pausa-lavoro)
 TOGGLE2 = {"m_switch", "m_sel01", "m_dev", "m_inv"}
 THREE = set(SEL_POS)
 COMMANDS = {"m_button", "m_comm"} | TOGGLE2 | THREE
@@ -87,6 +94,10 @@ class DCSimulator(Simulator):
         self.short_label = None
         self.short_hint = None
         self._bounce = {}
+        self._trans = {}         # uid -> (acceso, istante dell'ultimo cambio) per TRANSIENT
+        # temporizzatori: uid -> tempo trascorso, uscita attivata, istante del capovolgimento
+        self.mt = {c.uid: {"elapsed": 0.0, "active": False, "flip_t": None}
+                   for c in self.comps if c.sym.id in MTIMERS}
 
     # ================================================================== comandi
     def start(self):
@@ -99,6 +110,97 @@ class DCSimulator(Simulator):
         for s in self.project.sheets:
             s.clearSelection()
         self.solve()
+
+    def tick(self, dt):
+        r = super().tick(dt)
+        if not (self.paused or self.short) and self.mt:
+            if self._advance_timers(dt):
+                self.solve()
+                r = True
+        if not (self.paused or self.short):
+            # il campanello fa "don" anche dopo lo spegnimento: si ridisegna per un po'
+            for c in self.animated:
+                t0 = c.state.get("t0")
+                if not c.state.get("on") and t0 is not None and \
+                        self.anim_t - t0 < TRANSIENT_TIME:
+                    c.update()
+        return r
+
+    def _coil(self, uid):
+        return bool(self.loads_on.get(uid, {}).get("on"))
+
+    @staticmethod
+    def _period(c, t):
+        if c.sym.id == "m_tpl":
+            return float(c.props.get("work" if t["active"] else "pause", 2.0))
+        return float(c.props.get("time", 3.0))
+
+    def _advance_timers(self, dt):
+        """Fa scorrere il tempo dei temporizzatori; True se un'uscita o un conteggio cambia."""
+        changed = False
+        for uid, t in self.mt.items():
+            c = self.by_uid[uid]
+            sid, on, T = c.sym.id, self._coil(uid), self._period(c, t)
+            if sid == "m_ton" and on and not t["active"]:
+                t["elapsed"] += dt
+                if t["elapsed"] >= T:
+                    t["active"] = True
+                changed = True
+            elif sid == "m_toff" and not on and t["active"]:
+                t["elapsed"] += dt
+                if t["elapsed"] >= T:
+                    t["active"], t["elapsed"] = False, 0.0
+                changed = True
+            elif sid == "m_tpl" and on:
+                t["elapsed"] += dt
+                if t["elapsed"] >= T:
+                    t["elapsed"] -= T
+                    t["active"] = not t["active"]
+                    t["flip_t"] = self.anim_t
+                changed = True
+        return changed
+
+    def _settle_timers(self):
+        """Effetti immediati della bobina; True se un'uscita cambia (si ricalcola)."""
+        changed = False
+        for uid, t in self.mt.items():
+            sid, on = self.by_uid[uid].sym.id, self._coil(uid)
+            before = t["active"]
+            if sid == "m_toff" and on:          # TOFF: l'uscita scatta subito
+                t["active"], t["elapsed"] = True, 0.0
+            elif sid in ("m_ton", "m_tpl") and not on:
+                t["active"], t["elapsed"], t["flip_t"] = False, 0.0, None
+            changed |= before != t["active"]
+        return changed
+
+    def _timer_visuals(self):
+        for uid, t in self.mt.items():
+            c = self.by_uid[uid]
+            sid, on, T = c.sym.id, self._coil(uid), self._period(c, t)
+            if sid == "m_tpl":
+                counting = on
+            elif sid == "m_ton":
+                counting = on and not t["active"]
+            else:
+                counting = not on and t["active"]
+            st = dict(c.state)
+            for k in ("remain", "flip"):
+                st.pop(k, None)
+            st["out"] = t["active"]
+            if counting and not self.short:
+                st["remain"] = max(0.0, T - t["elapsed"])
+                st["hg"] = min(1.0, t["elapsed"] / T)
+                ft = t["flip_t"]
+                if ft is not None and self.anim_t - ft < FLIP_TIME:
+                    st["flip"] = 180.0 * (self.anim_t - ft) / FLIP_TIME
+                    st["hg"] = 1.0
+            elif sid == "m_toff":
+                st["hg"] = 0.0 if on else 1.0
+            else:
+                st["hg"] = 1.0 if t["active"] else 0.0
+            if st != c.state:
+                c.state = st
+                c.update()
 
     def is_operable(self, comp):
         return comp.sym.id in COMMANDS
@@ -170,10 +272,21 @@ class DCSimulator(Simulator):
         if sid in THREE:
             out = _sel_out(sid, pos)
             return [("C", str(out))] if out else []
+        if sid in MTIMERS:
+            return [("15", "18")] if self.mt[c.uid]["active"] else [("15", "16")]
         return []
 
     # ================================================================== calcolo
     def solve(self):
+        for _ in range(10):
+            res = self._solve_once()
+            if res or not self._settle_timers():
+                break
+        if self.mt:
+            self._timer_visuals()
+        return self.short
+
+    def _solve_once(self):
         adj = self._build_graph(None, None, None)
         nodes = set(adj)
         for c in self.comps:
@@ -348,6 +461,8 @@ class DCSimulator(Simulator):
         for kind, c, a, b in elems:
             sid = c.sym.id
             if kind == "src":
+                cur = I.get(c.uid, 0.0)
+                loads[c.uid] = {"on": abs(cur) > SRC_ANIM, "dir": 1 if cur >= 0 else -1}
                 continue
             va, vb = V.get(a, 0.0), V.get(b, 0.0)
             vd = va - vb
@@ -365,6 +480,12 @@ class DCSimulator(Simulator):
                 st = {"on": on, "lvl": min(1.5, abs(vd) / n) if on else 0.0}
                 if sid == "m_motor":
                     st["dir"] = (1 if vd > 0 else -1) if on else 0
+                if sid in TRANSIENT:
+                    prev_on, t0 = self._trans.get(c.uid, (False, None))
+                    if on != prev_on:
+                        t0 = self.anim_t
+                        self._trans[c.uid] = (on, t0)
+                    st["t0"] = t0
             loads[c.uid] = st
         self.loads_on = loads
         # simboli

@@ -8,7 +8,9 @@ Stato di simulazione usato dai disegni:
   - "act"  : pulsante premuto;
   - "pos"  : posizione dei comandi a più posizioni (indice);
   - "on", "lvl" (0..1), "dir" (+1/−1) : carichi alimentati;
-  - "burnt": LED bruciato.
+  - "burnt": LED bruciato;
+  - "hg", "remain", "flip", "out" : temporizzatori (sabbia scesa 0..1, secondi che mancano,
+    capovolgimento della clessidra, uscita attivata).
 """
 import math
 
@@ -17,7 +19,7 @@ from PySide6.QtGui import QBrush, QColor, QPainterPath, QPolygonF, QRadialGradie
 
 from . import i18n
 from .render import RenderFlags
-from .symbols import PropDef, SymbolDef, Term, reg
+from .symbols import PropDef, SymbolDef, Term, hourglass, reg
 
 LW = 0.35          # tratto normale
 BW = 0.5           # lame dei contatti
@@ -38,6 +40,31 @@ def _tdot(sp, x, y):
 # ---------------------------------------------------------------------------
 # Alimentazione
 # ---------------------------------------------------------------------------
+
+def _energy(sp, st, bolt, out_lead, in_lead):
+    """Sorgente che eroga corrente: fulmine che pulsa e pallini che escono dal + e
+    rientrano dal − (verso convenzionale della corrente)."""
+    if not st.get("on"):
+        return
+    t = RenderFlags.anim_t
+    pulse = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 1.5)
+    bx, by = bolt
+    k = 0.85 + 0.25 * pulse
+    pts = [(0.6, -3.6), (-1.6, 0.4), (-0.1, 0.4), (-0.8, 3.6), (1.7, -0.7), (0.2, -0.7),
+           (1.4, -3.6)]
+    path = QPainterPath()
+    path.addPolygon(QPolygonF([QPointF(bx + k * x, by + k * y) for x, y in pts]))
+    path.closeSubpath()
+    sp.path(path, fill=QColor(255, 214, 0, int(150 + 105 * pulse)), lw=0.25,
+            color=QColor("#e65100"))
+    rev = st.get("dir", 1) < 0
+    for (x0, y0), (x1, y1) in (out_lead, in_lead):
+        if rev:
+            (x0, y0), (x1, y1) = (x1, y1), (x0, y0)
+        for i in range(3):
+            f = (t * 1.2 + i / 3.0) % 1.0
+            sp.circle(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 0.55, fill="#ff9800", lw=0)
+
 
 PSU_VOLTS = [("5", "5 V", "5 V"), ("9", "9 V", "9 V"), ("12", "12 V", "12 V")]
 
@@ -61,6 +88,7 @@ def d_psu(sp, pr, st):
     sp.text(7.6, 5, "−", 2.6, (0, 0), bold=True, color=QColor("#1565c0"))
     sp.line(10, -5, 15, -5)
     sp.line(10, 5, 15, 5)
+    _energy(sp, st, (13.5, -10.5), ((10, -5), (15, -5)), ((15, 5), (10, 5)))
 
 
 def _cell(sp, y, w_long=8.0):
@@ -88,6 +116,11 @@ def _pack(sp, pr, fill, kind):
     sp.text(3.6, -13, "+", 2.3, (0, 0), bold=True, color=QColor("#c62828"))
     sp.text(3.6, 13.2, "−", 2.3, (0, 0), bold=True, color=QColor("#1565c0"))
     sp.text(0, 8.6, kind, 1.7, (0, 0))
+    return ys
+
+
+def _pack_anim(sp, st, ys):
+    _energy(sp, st, (-9.5, -11.5), ((0, -11), (0, -15)), ((0, 15), (0, 11)))
 
 
 def _pack_extra(cell_v):
@@ -100,11 +133,11 @@ def _pack_extra(cell_v):
 
 
 def d_aa(sp, pr, st):
-    _pack(sp, pr, "#fff3e0", "AA")
+    _pack_anim(sp, st, _pack(sp, pr, "#fff3e0", "AA"))
 
 
 def d_li(sp, pr, st):
-    _pack(sp, pr, "#e3f2fd", "Li")
+    _pack_anim(sp, st, _pack(sp, pr, "#e3f2fd", "Li"))
 
 
 def d_gel(sp, pr, st):
@@ -117,6 +150,7 @@ def d_gel(sp, pr, st):
     sp.text(5, -8, "−", 2.4, (0, 0), bold=True, color=QColor("#1565c0"))
     sp.text(0, 0.5, "12 V", 3.2, (0, 0), bold=True)
     sp.text(0, 5.6, "GEL", 2.0, (0, 0))
+    _energy(sp, st, (12.5, -12), ((-5, -12), (-5, -15)), ((5, -15), (5, -12)))
 
 
 # ---------------------------------------------------------------------------
@@ -384,7 +418,8 @@ def d_lamp(sp, pr, st):
     sp.line(5, 0, 10, 0)
     if on:
         g = QRadialGradient(QPointF(0, 0), 10)
-        g.setColorAt(0.0, QColor(255, 235, 59, int(90 + 140 * lvl)))
+        flick = 0.9 + 0.1 * math.sin(RenderFlags.anim_t * 2 * math.pi * 3)
+        g.setColorAt(0.0, QColor(255, 235, 59, int((90 + 140 * lvl) * flick)))
         g.setColorAt(1.0, QColor(255, 235, 59, 0))
         sp.circle(0, 0, 10, fill=QBrush(g), lw=0)
     sp.circle(0, 0, 5, fill="#fff59d" if on else WHITE, lw=LW)
@@ -392,10 +427,14 @@ def d_lamp(sp, pr, st):
     sp.line(-d, -d, d, d, w=0.3)
     sp.line(-d, d, d, -d, w=0.3)
     if on:
+        t = RenderFlags.anim_t
+        rot = t * 40.0                                          # i raggi girano piano
         for i in range(8):
-            a = math.radians(i * 45 + 22.5)
-            sp.line(6.2 * math.cos(a), 6.2 * math.sin(a), (6.2 + 2 * lvl) * math.cos(a),
-                    (6.2 + 2 * lvl) * math.sin(a), w=0.35, color=QColor("#ff8f00"))
+            a = math.radians(i * 45 + 22.5 + rot)
+            # ogni raggio si allunga e si accorcia, sfasato rispetto agli altri
+            L = 2 * lvl * (0.75 + 0.35 * math.sin(t * 2 * math.pi * 1.6 + i * 0.8))
+            sp.line(6.2 * math.cos(a), 6.2 * math.sin(a), (6.2 + L) * math.cos(a),
+                    (6.2 + L) * math.sin(a), w=0.35, color=QColor("#ff8f00"))
 
 
 def d_motor(sp, pr, st):
@@ -422,10 +461,16 @@ def d_buzzer(sp, pr, st):
     on = bool(st.get("on"))
     sp.line(-10, 0, -5, 0)
     sp.line(5, 0, 10, 0)
-    sp.circle(0, 0, 5, fill="#424242", lw=LW)
-    sp.circle(0, 0, 3.0, fill="#616161", lw=0.25)
-    sp.circle(0, 0, 0.9, fill="#000000", lw=0)
+    dx = 0.0
+    if on:   # vibra: piccolo spostamento a destra e a sinistra
+        dx = 0.3 if int(RenderFlags.anim_t * 30) % 2 else -0.3
+    sp.circle(dx, 0, 5, fill="#424242", lw=LW)
+    sp.circle(dx, 0, 3.0, fill="#616161", lw=0.25)
+    sp.circle(dx, 0, 0.9, fill="#000000", lw=0)
     if on:
+        big = int(RenderFlags.anim_t * 4) % 2
+        sp.text(0, -12.5, "bzz", 2.4 if big else 2.0, (0, 0), bold=True,
+                color=QColor("#e53935"))
         red = QColor("#e53935")
         n = int(RenderFlags.anim_t * 6) % 3 + 1
         for i in range(n):
@@ -433,6 +478,135 @@ def d_buzzer(sp, pr, st):
             for start in (50, 110):
                 sp._geo(0.35, color=red)
                 sp.p.drawArc(QRectF(-rr, -rr, 2 * rr, 2 * rr), int(start * 16), int(20 * 16))
+
+
+def _note(sp, x, y, color):
+    """Notina musicale disegnata (non dipende dai caratteri installati)."""
+    sp.ellipse(x, y, 0.9, 0.65, fill=color, lw=0, angle=-20)
+    sp.line(x + 0.8, y - 0.2, x + 0.8, y - 3.2, w=0.3, color=color)
+    sp.line(x + 0.8, y - 3.2, x + 1.9, y - 2.4, w=0.3, color=color)
+
+
+def d_chime(sp, pr, st):
+    """Campanello din-don: un pistoncino colpisce la barra acuta (din) quando arriva la
+    corrente e quella grave (don) quando la corrente manca."""
+    on = bool(st.get("on"))
+    t0 = st.get("t0")
+    dt = (RenderFlags.anim_t - t0) if t0 is not None else 99.0
+    sp.line(-10, 0, -8, 0)
+    sp.line(8, 0, 10, 0)
+    sp.rrect(-8, -6, 16, 12, 1.5, fill="#eceff1", lw=LW)
+    sp.rrect(-6, -4.8, 1.6, 9.6, 0.6, fill="#ffca28", lw=0.25)     # barra din (acuta)
+    sp.rrect(4.4, -3.8, 1.6, 7.6, 0.6, fill="#ffb300", lw=0.25)    # barra don (grave)
+    # pistoncino: a riposo al centro; con corrente a sinistra; colpo verso la barra
+    # (x = ±2.6: il pistoncino tocca la barra)
+    if on:
+        if dt < 0.12:
+            x = -2.6 * dt / 0.12                      # corre verso la barra din
+        elif dt < 0.25:
+            x = -2.6 + 0.4 * (dt - 0.12) / 0.13       # rimbalza un poco
+        else:
+            x = -2.2                                  # resta attratto dalla bobina
+    else:
+        if dt < 0.12:
+            x = -2.2 + 4.8 * dt / 0.12                # la molla lo lancia verso la barra don
+        elif dt < 0.5:
+            x = 2.6 - 2.6 * (dt - 0.12) / 0.38        # torna al centro
+        else:
+            x = 0.0
+    hit = dt < 0.25
+    sp.rect(x - 1.8, -0.7, 3.6, 1.4, fill="#78909c", lw=0.25)
+    sp.rect(-1.4, -2.2, 2.8, 4.4, fill=None, lw=0.25)              # bobina
+    if dt < 1.6:
+        col = QColor(21, 101, 192, int(255 * max(0.0, 1 - dt / 1.6)))
+        up = dt * 4.0
+        if on:
+            _note(sp, -7.5, -7 - up, col)
+            sp.text(-4.5, -8.5 - up, "din", 2.0, (1, 0), bold=True, color=col)
+        else:
+            _note(sp, 6.5, -7 - up, col)
+            sp.text(9.0, -8.5 - up, "don", 2.0, (1, 0), bold=True, color=col)
+        if hit:
+            bx = -5.2 if on else 5.2
+            for a in (-40, 0, 40):
+                r = math.radians(a + (180 if on else 0))
+                sp.line(bx + 1.6 * math.cos(r), 1.6 * math.sin(r), bx + 2.8 * math.cos(r),
+                        2.8 * math.sin(r), w=0.3, color=QColor("#e65100"))
+
+
+FLUO_FLICKER = [1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 1]   # accensione con lo starter
+FLUO_START = 1.3                                                   # secondi di sfarfallio
+
+
+def d_fluo(sp, pr, st):
+    """Tubo fluorescente: sfarfalla per poco più di un secondo, poi luce fissa."""
+    on = bool(st.get("on"))
+    t0 = st.get("t0")
+    dt = (RenderFlags.anim_t - t0) if (on and t0 is not None) else 99.0
+    lit = on and (dt >= FLUO_START or FLUO_FLICKER[int(dt * 12) % len(FLUO_FLICKER)])
+    starting = on and dt < FLUO_START
+    sp.line(-20, 0, -17.5, 0)
+    sp.line(17.5, 0, 20, 0)
+    if lit:
+        shimmer = 0.85 + 0.15 * math.sin(RenderFlags.anim_t * 2 * math.pi * 0.7)
+        for grow, a in ((3.2, 35), (2.0, 60), (1.0, 90)):
+            sp.rrect(-16 - grow, -2.5 - grow, 32 + 2 * grow, 5 + 2 * grow, 2.5 + grow,
+                     fill=QColor(178, 235, 242, int(a * shimmer)), lw=0)
+    sp.rrect(-16, -2.5, 32, 5, 2.5, fill="#f5fdff" if lit else "#eceff1", lw=LW)
+    for x in (-17.5, 15.5):                                          # attacchi
+        sp.rect(x, -3, 2, 6, fill="#9e9e9e", lw=0.25)
+    if starting:                                                     # filamenti incandescenti
+        for x in (-14.6, 14.6):
+            sp.circle(x, 0, 0.9, fill="#ff7043", lw=0)
+
+
+# ---------------------------------------------------------------------------
+# Temporizzatori: modulo con bobina (A1-A2) e contatto di uscita in scambio 15-16-18
+# ---------------------------------------------------------------------------
+
+TIMER_KIND = {"m_ton": "TON", "m_toff": "TOFF", "m_tpl": "P-L"}
+
+
+def _timer_drawer(sid):
+    def d(sp, pr, st):
+        sp.rrect(-15, -10, 32, 20, 1.5, fill="#fffde7", lw=LW)
+        # bobina tra A1 e A2
+        on = bool(st.get("on"))
+        sp.line(-10, -15, -10, -3)
+        sp.line(-10, 3, -10, 15)
+        sp.rect(-12.5, -3, 5, 6, fill="#ffcc80" if on else WHITE, lw=LW)
+        # clessidra: in simulazione si anima, fuori dalla simulazione è piena sopra
+        hourglass(sp, 0, -3.2, 8.0, st.get("hg", 0.0),
+                  st.get("remain") is not None and "flip" not in st, st.get("flip", 0))
+        r = st.get("remain")
+        if r is not None:
+            txt = ("%.1f s" % r).replace(".", "," if i18n.language() == "it" else ".")
+            sp.text(0, 6.2, txt, 2.2, (0, 0), bold=True, color=QColor("#d32f2f"))
+        else:
+            sp.text(0, 6.2, TIMER_KIND[sid], 2.2, (0, 0), bold=True)
+        # contatto di scambio: comune 15 in basso, 18 (NA) e 16 (NC) in alto
+        out = bool(st.get("out"))
+        sp.line(10, 15, 10, 4)
+        sp.line(5, -15, 5, -4.5)
+        sp.line(15, -15, 15, -4.5)
+        sp.line(5, -4.5, 7.2, -4.5, w=0.3)
+        sp.line(12.8, -4.5, 15, -4.5, w=0.3)
+        _blade(sp, 10, 4, 7.2 if out else 12.8, -4.5, True)
+        sp.circle(10, 4, 0.6, fill=INK_HEX, lw=0)
+        sp.line(-7.5, 0, 6.0, 0, dash=True, w=0.2)          # la bobina comanda il contatto
+    return d
+
+
+INK_HEX = "#000000"
+
+
+def _timer_extra(pr, lang):
+    def n(t):
+        return ("%g" % float(t)).replace(".", "," if lang == "it" else ".")
+    if "pause" in pr or "work" in pr:
+        return ("pausa %s s, lavoro %s s" if lang == "it" else "pause %s s, work %s s") % (
+            n(pr.get("pause", 2)), n(pr.get("work", 2)))
+    return "t = %s s" % n(pr.get("time", 3))
 
 
 def d_beacon(sp, pr, st):
@@ -497,17 +671,18 @@ CMD_LABEL = dict(label_at=(0, 3.5), label_dir=(0, 1))
 _mreg(SymbolDef("m_psu", "Alimentatore 230 V", "Power supply 230 V", "G", d_psu,
                 [_t("+", 15, -5), _t("-", 15, 5)], (-18, -10, 33, 20),
                 props=[PropDef("v", "choice", "12", "p_vout", PSU_VOLTS)],
-                label_at=(0, -11.5), label_dir=(0, -1)))
+                label_at=(0, -11.5), label_dir=(0, -1)), animated=True)
 _mreg(SymbolDef("m_aa", "Portabatterie stilo AA 1,5 V", "AA battery holder 1.5 V", "G", d_aa,
                 _PM_V, (-6, -15, 12, 30),
                 props=[PropDef("n", "int", 4, "p_cells", minimum=1, maximum=10)],
-                label_at=(8, 0), extra=_pack_extra(1.5)))
+                label_at=(8, 0), extra=_pack_extra(1.5)), animated=True)
 _mreg(SymbolDef("m_li", "Batteria al litio 3,6 V", "Lithium battery 3.6 V", "G", d_li,
                 _PM_V, (-6, -15, 12, 30),
                 props=[PropDef("n", "int", 2, "p_cells_li", minimum=1, maximum=5)],
-                label_at=(8, 0), extra=_pack_extra(3.6)))
+                label_at=(8, 0), extra=_pack_extra(3.6)), animated=True)
 _mreg(SymbolDef("m_gel", "Batteria al gel 12 V", "Gel battery 12 V", "G", d_gel,
-                [_t("+", -5, -15), _t("-", 5, -15)], (-9, -15, 18, 25), label_at=(11, 0)))
+                [_t("+", -5, -15), _t("-", 5, -15)], (-9, -15, 18, 25), label_at=(11, 0)),
+      animated=True)
 
 _mreg(SymbolDef("m_button", "Pulsante", "Push button", "S", d_button, _H2, (-15, -10, 30, 11),
                 operable=True, **CMD_LABEL), auto_key=True)
@@ -540,7 +715,7 @@ _mreg(SymbolDef("m_res", "Resistenza", "Resistor", "R", d_res, _LOAD, (-10, -2.5
                 label_at=(0, -3.5), label_dir=(0, -1), extra=_res_extra))
 _mreg(SymbolDef("m_lamp", "Lampadina", "Light bulb", "H", d_lamp, _LOAD, (-10, -5.5, 20, 11),
                 props=[PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)],
-                label_at=(0, 6.5), label_dir=(0, 1), extra=_vn_extra))
+                label_at=(0, 6.5), label_dir=(0, 1), extra=_vn_extra), animated=True)
 _mreg(SymbolDef("m_motor", "Motorino con ventola", "Small motor with fan", "M", d_motor, _LOADP,
                 (-10, -12.5, 20, 18), props=[PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)],
                 label_at=(0, 6.5), label_dir=(0, 1), extra=_vn_extra), animated=True)
@@ -550,6 +725,32 @@ _mreg(SymbolDef("m_buzzer", "Cicalino", "Buzzer", "HA", d_buzzer, _LOADP, (-10, 
 _mreg(SymbolDef("m_beacon", "Luce rotante", "Rotating beacon", "H", d_beacon, _LOAD,
                 (-10, -10.5, 20, 12.5), props=[PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)],
                 label_at=(0, 3), label_dir=(0, 1), extra=_vn_extra), animated=True)
+
+_mreg(SymbolDef("m_chime", "Campanello din-don", "Ding-dong doorbell", "HA", d_chime, _LOAD,
+                (-10, -6, 20, 12), props=[PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)],
+                label_at=(0, 7), label_dir=(0, 1), extra=_vn_extra), animated=True)
+_mreg(SymbolDef("m_fluo", "Tubo fluorescente", "Fluorescent tube", "H", d_fluo,
+                [_t("1", -20, 0), _t("2", 20, 0)], (-20, -3, 40, 6),
+                props=[PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)],
+                label_at=(0, 4.5), label_dir=(0, 1), extra=_vn_extra), animated=True)
+
+_TIMER_TERMS = [_t("A1", -10, -15, "A1", -12.5, -12.5), _t("A2", -10, 15, "A2", -12.5, 12.5),
+                _t("18", 5, -15, "18", 2.5, -12.5), _t("16", 15, -15, "16", 17.5, -12.5),
+                _t("15", 10, 15, "15", 12.5, 12.5)]
+_MT_TIME = PropDef("time", "float", 3.0, "p_time", minimum=0.5, maximum=60)
+_MT_VN = PropDef("vn", "choice", "12", "p_vn", VN_OPTIONS)
+_MT_ARGS = dict(label_at=(0, 11.5), label_dir=(0, 1), extra=_timer_extra)
+_mreg(SymbolDef("m_ton", "Temporizzatore TON (ritardo all'accensione)",
+                "TON timer (on delay)", "KT", _timer_drawer("m_ton"), _TIMER_TERMS,
+                (-15, -15, 32, 30), props=[_MT_TIME, _MT_VN], **_MT_ARGS), animated=True)
+_mreg(SymbolDef("m_toff", "Temporizzatore TOFF (ritardo allo spegnimento)",
+                "TOFF timer (off delay)", "KT", _timer_drawer("m_toff"), _TIMER_TERMS,
+                (-15, -15, 32, 30), props=[_MT_TIME, _MT_VN], **_MT_ARGS), animated=True)
+_mreg(SymbolDef("m_tpl", "Temporizzatore pausa-lavoro", "Pause-work timer", "KT",
+                _timer_drawer("m_tpl"), _TIMER_TERMS, (-15, -15, 32, 30),
+                props=[PropDef("pause", "float", 2.0, "p_pause", minimum=0.5, maximum=60),
+                       PropDef("work", "float", 2.0, "p_work", minimum=0.5, maximum=60), _MT_VN],
+                **_MT_ARGS), animated=True)
 
 # (chiave categoria, simbolo icona, [(id simbolo, preset props, nome it, nome en)])
 MEDIA_CATEGORIES = [
@@ -581,6 +782,13 @@ MEDIA_CATEGORIES = [
         ("m_lamp", {}, None, None),
         ("m_motor", {}, None, None),
         ("m_buzzer", {}, None, None),
+        ("m_chime", {}, None, None),
         ("m_beacon", {}, None, None),
+        ("m_fluo", {}, None, None),
+    ]),
+    ("cat_m_timers", ("m_ton", {}), [
+        ("m_ton", {}, None, None),
+        ("m_toff", {}, None, None),
+        ("m_tpl", {}, None, None),
     ]),
 ]

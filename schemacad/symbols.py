@@ -198,6 +198,55 @@ def op_timer(sp, bx, by, on_delay, xe=-6):
         sp.arc(xe - 5, by - 2.5, 5, 5, -90, 180)
 
 
+def hourglass(sp, cx, cy, h, frac, running, flip=0.0):
+    """Clessidra alta h centrata in (cx, cy).
+
+    frac: parte di sabbia già scesa (0 = tutta sopra, 1 = tutta sotto); running: la sabbia
+    scorre (filo che cade); flip: rotazione in gradi (si capovolge a ogni nuovo ciclo).
+    """
+    from PySide6.QtGui import QColor, QTransform
+    from .render import RenderFlags
+    frac = max(0.0, min(1.0, frac))
+    old = sp.geo
+    sp.geo = QTransform().translate(cx, cy).rotate(flip).scale(h / 10.0, h / 10.0) * old
+    try:
+        sand = QColor("#f9a825")
+        # vetro: due bulbi a punta che si toccano al collo
+        sp.poly([(-3.2, -4.2), (3.2, -4.2), (0.45, 0), (3.2, 4.2), (-3.2, 4.2), (-0.45, 0)],
+                closed=True, fill="#e1f5fe", w=0.35)
+        # sabbia sopra: triangolo verso il collo che si abbassa
+        k = math.sqrt(1 - frac)
+        if k > 0.02:
+            y = -4.0 * k
+            sp.poly([(-2.95 * k, y), (2.95 * k, y), (0.35, -0.3), (-0.35, -0.3)], closed=True,
+                    fill=sand, w=0)
+        # sabbia sotto: mucchietto che cresce
+        k = math.sqrt(frac)
+        if k > 0.02:
+            top = 4.0 - 3.6 * k
+            sp.poly([(-3.0, 4.0), (3.0, 4.0), (3.0 - 2.2 * k, top + 0.6 * k),
+                     (0, top), (-3.0 + 2.2 * k, top + 0.6 * k)], closed=True, fill=sand, w=0)
+        if running and frac < 1:
+            top = 4.0 - 3.6 * math.sqrt(frac)
+            ph = (RenderFlags.anim_t * 6) % 1.0
+            sp.line(0, 0, 0, top, w=0.3, color=sand)
+            for i in range(3):    # granelli che cadono
+                gy = (ph + i / 3.0) * top
+                sp.circle(0.25 if i % 2 else -0.25, gy, 0.18, fill=sand, lw=0)
+        # cornice di legno
+        for y in (-4.9, 4.2):
+            sp.rect(-3.9, y, 7.8, 0.7, fill="#8d6e63", lw=0.2)
+        for x in (-3.6, 3.6):
+            sp.line(x, -4.2, x, 4.2, w=0.35, color=QColor("#6d4c41"))
+    finally:
+        sp.geo = old
+
+
+def hourglass_state(st):
+    """Disegna la clessidra di un temporizzatore? (solo in simulazione)."""
+    return st.get("hg") is not None
+
+
 def _pole_xs(n):
     """Posizioni x dei poli (passo 10 mm) centrate sullo zero."""
     start = -10 * ((n - 1) // 2)
@@ -478,11 +527,15 @@ def d_coil(sp, pr, st):
 
 
 def _countdown(sp, st):
+    x = -10.5
+    if hourglass_state(st):   # clessidra animata dentro la bobina (solo in simulazione)
+        hourglass(sp, 0, 0.1, 4.4, st["hg"], st.get("remain") is not None and "flip" not in st,
+                  st.get("flip", 0))
     r = st.get("remain")
     if r is not None:
         from .i18n import language
         txt = ("%.1f s" % r).replace(".", "," if language() == "it" else ".")
-        sp.text(-10.5, 0, txt, 2.4, (-1, 0), bold=True, color=_qc("#d32f2f"))
+        sp.text(x, 0, txt, 2.4, (-1, 0), bold=True, color=_qc("#d32f2f"))
 
 
 def d_coil_ton(sp, pr, st):
@@ -497,6 +550,33 @@ def d_coil_toff(sp, pr, st):
     _coil_body(sp, st)
     sp.rect(-9, -2.5, 4, 5, fill="#141414")
     _countdown(sp, st)
+
+
+def _wave(sp, x0, y0, w, h, lw=0.25):
+    """Onda quadra (simbolo del lampeggiatore / pausa-lavoro)."""
+    s = w / 4.0
+    sp.poly([(x0, y0 + h / 2), (x0 + s, y0 + h / 2), (x0 + s, y0 - h / 2), (x0 + 2 * s, y0 - h / 2),
+             (x0 + 2 * s, y0 + h / 2), (x0 + 3 * s, y0 + h / 2), (x0 + 3 * s, y0 - h / 2),
+             (x0 + 4 * s, y0 - h / 2)], w=lw)
+
+
+def d_coil_tpl(sp, pr, st):
+    _coil_body(sp, st)
+    sp.rect(-9, -2.5, 4, 5)
+    _wave(sp, -8.5, 0, 3, 2.6)
+    _countdown(sp, st)
+
+
+def _num_s(t, lang):
+    try:
+        return ("%g" % float(t)).replace(".", "," if lang == "it" else ".")
+    except (TypeError, ValueError):
+        return str(t)
+
+
+def _tpl_extra(pr, lang):
+    return "%s %s s / %s %s s" % ("P" if lang == "it" else "P", _num_s(pr.get("pause", 2), lang),
+                                  "L" if lang == "it" else "W", _num_s(pr.get("work", 2), lang))
 
 
 def _time_extra(pr, lang):
@@ -558,6 +638,23 @@ reg(SymbolDef("coil_toff", "Bobina ritardata alla diseccitazione", "Off-delay ti
               extra=_time_extra))
 
 
+reg(SymbolDef("coil_tpl", "Bobina temporizzata pausa-lavoro", "Pause-work (interval) timer coil",
+              "KT", d_coil_tpl, T_COIL, (-10, -10, 16, 20), role="master", group="KT",
+              props=[PropDef("pause", "float", 2.0, "p_pause", minimum=0.1, maximum=3600),
+                     PropDef("work", "float", 2.0, "p_work", minimum=0.1, maximum=3600),
+                     PropDef("voltage", "choice", "230 V AC", "p_coil_voltage", VOLT_COIL)],
+              extra=_tpl_extra))
+
+
+def _mk_cyc(no):
+    def d(sp, pr, st):
+        m = _no(sp, 0, 0, _active(st)) if no else _nc(sp, 0, 0, _active(st))
+        _dash(sp, m[0], m[1], -6)
+        sp.rect(-10, m[1] - 2, 4, 4)
+        _wave(sp, -9.6, m[1], 3.2, 2.2)
+    return d
+
+
 def _mk_timed(no, on):
     def d(sp, pr, st):
         m = _no(sp, 0, 0, _active(st)) if no else _nc(sp, 0, 0, _active(st))
@@ -575,6 +672,10 @@ reg(SymbolDef("t_no_off", "Contatto NA ritardato alla diseccitazione", "Off-dela
               _mk_timed(True, False), T_TNO, (-11, -10, 16, 20), role="slave", group="KT"))
 reg(SymbolDef("t_nc_off", "Contatto NC ritardato alla diseccitazione", "Off-delay contact NC", "KT",
               _mk_timed(False, False), T_TNC, (-11, -10, 16, 20), role="slave", group="KT"))
+reg(SymbolDef("t_no_cyc", "Contatto NA pausa-lavoro", "Pause-work contact NO", "KT",
+              _mk_cyc(True), T_TNO, (-11, -10, 16, 20), role="slave", group="KT"))
+reg(SymbolDef("t_nc_cyc", "Contatto NC pausa-lavoro", "Pause-work contact NC", "KT",
+              _mk_cyc(False), T_TNC, (-11, -10, 16, 20), role="slave", group="KT"))
 
 # ---------------------------------------------------------------------------
 # Utilizzatori e segnalazione
@@ -953,11 +1054,14 @@ CATEGORIES = [
     ("cat_timer", ("coil_ton", {}), [
         ("coil_ton", {}, None, None),
         ("coil_toff", {}, None, None),
+        ("coil_tpl", {}, None, None),
         None,
         ("t_no_on", {}, None, None),
         ("t_nc_on", {}, None, None),
         ("t_no_off", {}, None, None),
         ("t_nc_off", {}, None, None),
+        ("t_no_cyc", {}, None, None),
+        ("t_nc_cyc", {}, None, None),
     ]),
     ("cat_loads", ("lamp", {}), [
         ("lamp", {}, None, None),

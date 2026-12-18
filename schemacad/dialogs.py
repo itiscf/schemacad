@@ -266,18 +266,44 @@ class LevelDialog(QDialog):
 
     ICONS = {"elementare": ("k_bulb", {}), "media": ("m_led", {}), "superiore": ("coil", {})}
 
-    def __init__(self, available, current, parent=None):
+    def __init__(self, available, current, parent=None, language=None):
         super().__init__(parent)
         from PySide6.QtCore import QSize
-        from PySide6.QtWidgets import QToolButton
+        from PySide6.QtWidgets import QButtonGroup, QToolButton
         from .icons import app_icon, symbol_icon
-        self.setWindowTitle("%s - %s" % (APP_NAME, tr("dlg_level_title")))
+        # all'avvio la lingua può non essere quella dell'utente: testi in italiano e in inglese
+        self.setWindowTitle("%s - %s / %s" % ((APP_NAME,) + i18n.both("dlg_level_title")))
         self.setWindowIcon(app_icon())
         self.chosen = None
+        self.language = language or i18n.language()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 20)
         lay.setSpacing(16)
-        title = QLabel("<h2>%s</h2>" % tr("dlg_level_text"))
+        # lingua del programma: si sceglie qui, poi tutto il resto è in quella lingua
+        lang_row = QHBoxLayout()
+        lang_row.addStretch(1)
+        lang_row.addWidget(QLabel("Lingua / Language:"))
+        self.lang_buttons = {}
+        group = QButtonGroup(self)
+        for code, text in (("it", "Italiano"), ("en", "English")):
+            lb = QPushButton(text)
+            lb.setCheckable(True)
+            lb.setFocusPolicy(Qt.NoFocus)
+            lb.setMinimumWidth(110)
+            lb.setStyleSheet(
+                "QPushButton { font-size: 11pt; padding: 6px 14px; border: 2px solid #b0bec5;"
+                " border-radius: 8px; background: #fafafa; }"
+                "QPushButton:checked { border-color: #1565c0; background: #1565c0; color: white;"
+                " font-weight: bold; }")
+            lb.setChecked(code == self.language)
+            lb.clicked.connect(lambda _=False, c=code: self.set_language(c))
+            group.addButton(lb)
+            lang_row.addWidget(lb)
+            self.lang_buttons[code] = lb
+        lang_row.addStretch(1)
+        lay.addLayout(lang_row)
+        title = QLabel("<h2>%s</h2><h3 style='color:#546e7a; font-weight:normal'>%s</h3>"
+                       % i18n.both("dlg_level_text"))
         title.setAlignment(Qt.AlignCenter)
         lay.addWidget(title)
         row = QHBoxLayout()
@@ -289,8 +315,10 @@ class LevelDialog(QDialog):
             sid, preset = self.ICONS.get(lv, ("coil", {}))
             b.setIcon(symbol_icon(sid, preset, 96))
             b.setIconSize(QSize(96, 96))
-            b.setText("%s\n\n%s" % (tr("level_" + lv), tr("level_%s_desc" % lv)))
-            b.setMinimumSize(280, 230)
+            name_it, name_en = i18n.both("level_" + lv)
+            desc_it, desc_en = i18n.both("level_%s_desc" % lv)
+            b.setText("%s\n%s\n\n%s\n\n%s" % (name_it, name_en, desc_it, desc_en))
+            b.setMinimumSize(290, 320)
             b.setCheckable(True)
             b.setStyleSheet(
                 "QToolButton { font-size: 11pt; border: 2px solid #b0bec5; border-radius: 12px;"
@@ -306,6 +334,11 @@ class LevelDialog(QDialog):
         cur.setChecked(True)
         cur.setFocus()
         self._default = current if current in self.buttons else available[0]
+
+    def set_language(self, code):
+        self.language = "en" if code == "en" else "it"
+        for c, b in self.lang_buttons.items():
+            b.setChecked(c == self.language)
 
     def choose(self, lv):
         self.chosen = lv
